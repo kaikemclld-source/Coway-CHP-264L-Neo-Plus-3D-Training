@@ -1,0 +1,6 @@
+{
+  "name": "Coway CHP-264L Neo Plus 3D Training",
+  "description": "Interactive cross-platform 3D product training web app for the Coway CHP-264L (Neo Plus) Water Purifier.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

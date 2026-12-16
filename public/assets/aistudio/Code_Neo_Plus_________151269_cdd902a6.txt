@@ -1,0 +1,2533 @@
+```jsx
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {
+  RotateCcw,
+  Eye,
+  Layers,
+  CheckCircle2,
+  Star,
+  Droplets,
+  Snowflake,
+  Flame,
+  Lock,
+  Unlock,
+  Play,
+  Pause,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  ChevronUp,
+  Award,
+  Sparkles,
+  AlertCircle,
+  ShieldCheck,
+  Wrench,
+  Hand,
+  RefreshCw,
+} from 'lucide-react';
+
+// ============================================================================
+// 1. TRAINING CONTENT DATA (Natural, Ultra-Short Everyday Thai)
+// ============================================================================
+
+const EXPLORE_STEPS = [
+  {
+    id: 'panel',
+    step: 1,
+    title: 'แผงควบคุมและหัวกดน้ำด้านหน้า',
+    desc: 'กดน้ำได้ 3 แบบ (ร้อน / ปกติ / เย็น) มีไฟบอกสถานะชัด พร้อมปุ่ม PUSH ล็อกกันน้ำร้อนลวก',
+    camPos: [0.32, 0.46, 2.25],
+    target: [0, 0.34, 0.34],
+    autoXray: false,
+    autoSideOpen: false,
+    autoTopOpen: false,
+  },
+  {
+    id: 'sideCover',
+    step: 2,
+    title: 'ฝาครอบข้างเครื่อง (ช่องเปลี่ยนไส้กรอง)',
+    desc: 'เปิดฝาด้านซ้ายเพื่อถอดเปลี่ยนไส้กรองทั้ง 3 ตัวได้ง่าย ไม่ต้องรื้อเครื่อง',
+    camPos: [-2.2, 0.22, 1.35],
+    target: [-0.25, -0.08, 0.05],
+    autoXray: false,
+    autoSideOpen: true,
+    autoTopOpen: false,
+  },
+  {
+    id: 'filters',
+    step: 3,
+    title: 'ไส้กรอง 3 ขั้นตอน',
+    desc: 'เรียงตามลำดับ 1. Neo Sense → 2. RO Membrane → 3. Plus-Inno Sense กรองน้ำสะอาดรสชาติดี',
+    camPos: [-1.92, -0.06, 1.02],
+    target: [-0.22, -0.22, 0.05],
+    autoXray: false,
+    autoSideOpen: true,
+    autoTopOpen: false,
+  },
+  {
+    id: 'topCover',
+    step: 4,
+    title: 'ฝาครอบใน ซีลยางส้ม และแท่งกันเชื้อโรค',
+    desc: 'ซีลยางสีส้มปิดสนิทกันฝุ่นและแมลง พร้อมแท่งแอนตี้แบคทีเรียช่วยดูแลความสะอาดในถังน้ำ',
+    camPos: [1.18, 1.82, 1.48],
+    target: [0, 0.78, -0.02],
+    autoXray: false,
+    autoSideOpen: false,
+    autoTopOpen: true,
+  },
+  {
+    id: 'ambientTank',
+    step: 5,
+    title: 'ถังน้ำปกติ และฝาแยกน้ำ',
+    desc: 'ถังด้านบนเก็บน้ำสะอาดที่กรองแล้ว และมีฝาแยกน้ำแบ่งลงสู่ถังน้ำเย็นด้านล่าง',
+    camPos: [1.58, 1.05, 1.58],
+    target: [0, 0.5, -0.02],
+    autoXray: true,
+    autoSideOpen: false,
+    autoTopOpen: false,
+  },
+  {
+    id: 'coldTank',
+    step: 6,
+    title: 'ถังน้ำเย็น และคอยล์ทำความเย็น',
+    desc: 'ขดลวดคอยล์เย็นช่วยลดอุณหภูมิน้ำโดยรอบให้เย็นฉ่ำพร้อมกดดื่มตลอดวัน',
+    camPos: [1.78, 0.45, 1.38],
+    target: [0.14, 0.22, 0.05],
+    autoXray: true,
+    autoSideOpen: false,
+    autoTopOpen: false,
+  },
+  {
+    id: 'hotTank',
+    step: 7,
+    title: 'ถังน้ำร้อน (สแตนเลส)',
+    desc: 'ถังสแตนเลสด้านล่างมีฮีตเตอร์ต้มน้ำร้อนพร้อมชงเครื่องดื่ม เมื่อเปิดสวิตช์น้ำร้อน ON',
+    camPos: [-1.38, 0.45, -1.78],
+    target: [-0.06, 0.18, -0.3],
+    autoXray: true,
+    autoSideOpen: false,
+    autoTopOpen: false,
+  },
+  {
+    id: 'sensorsAndDrain',
+    step: 8,
+    title: 'เซ็นเซอร์ 3 ระดับ และวาล์วระบายน้ำร้อนสีแดง',
+    desc: 'เซ็นเซอร์ 3 จุดคุมระดับน้ำให้ปลอดภัย ส่วนวาล์วสีแดงล่างซ้ายใช้ระบายน้ำร้อนตกค้างเท่านั้น',
+    camPos: [-1.88, 0.14, -1.38],
+    target: [-0.25, -0.1, -0.15],
+    autoXray: true,
+    autoSideOpen: false,
+    autoTopOpen: false,
+  },
+];
+
+// Stage 2: 3 Realistic White Filters (Text Only — ZERO Color Coding!)
+const FILTERS_DATA = [
+  {
+    id: 'neo',
+    slot: 1,
+    name: 'Neo Sense Filter',
+    shortDesc: 'ด่าน 1: ดักสนิม คลอรีน ตะกอน',
+    hint: 'ช่องที่ 1 ใช้ไส้กรองด่านแรกสำหรับดักสนิมและคลอรีน (Neo Sense Filter)',
+  },
+  {
+    id: 'ro',
+    slot: 2,
+    name: 'RO Membrane Filter',
+    shortDesc: 'ด่าน 2: กรองโลหะหนัก ไวรัส',
+    hint: 'ช่องที่ 2 ใช้ไส้กรองละเอียดระดับไวรัสและโลหะหนัก (RO Membrane Filter)',
+  },
+  {
+    id: 'plus',
+    slot: 3,
+    name: 'Plus-Inno Sense Filter',
+    shortDesc: 'ด่าน 3: ขจัดกลิ่น ปรับรสชาติ',
+    hint: 'ช่องที่ 3 ใช้ไส้กรองด่านสุดท้ายสำหรับขจัดกลิ่นและปรับรสชาติ (Plus-Inno Sense Filter)',
+  },
+];
+
+const TRAY_ORDER = ['ro', 'plus', 'neo'];
+
+const WATER_FLOW_STEPS = [
+  {
+    step: 1,
+    shortLabel: '1. Neo Sense',
+    title: 'ขั้นที่ 1: น้ำประปาเข้า → Neo Sense',
+    desc: 'น้ำประปาเข้าด่านแรกเพื่อดักสนิม คลอรีน และตะกอนหยาบ แล้วส่งผ่านวาล์วด้านบน',
+    camPos: [-1.78, 0.15, 1.38],
+    target: [-0.2, -0.1, 0.22],
+    tRange: [0.0, 0.22],
+    ambientFill: 0.0,
+    coldFill: 0.0,
+    hotFill: 0.0,
+  },
+  {
+    step: 2,
+    shortLabel: '2. RO Membrane',
+    title: 'ขั้นที่ 2: เข้าสู่ RO Membrane',
+    desc: 'กรองละเอียดสุด กำจัดโลหะหนักและไวรัส แยกน้ำทิ้งออกและส่งน้ำสะอาดไปต่อ',
+    camPos: [-1.78, 0.12, 1.08],
+    target: [-0.2, -0.1, 0.04],
+    tRange: [0.2, 0.44],
+    ambientFill: 0.0,
+    coldFill: 0.0,
+    hotFill: 0.0,
+  },
+  {
+    step: 3,
+    shortLabel: '3. Plus-Inno',
+    title: 'ขั้นที่ 3: เข้าสู่ Plus-Inno Sense',
+    desc: 'ด่านสุดท้าย ขจัดกลิ่นไม่พึงประสงค์และปรับรสชาติน้ำให้สะอาดนุ่มชวนดื่ม',
+    camPos: [-1.68, 0.18, 0.78],
+    target: [-0.15, 0.05, -0.12],
+    tRange: [0.42, 0.65],
+    ambientFill: 0.18,
+    coldFill: 0.0,
+    hotFill: 0.0,
+  },
+  {
+    step: 4,
+    shortLabel: '4. ถังน้ำปกติ',
+    title: 'ขั้นที่ 4: ไหลขึ้นถังน้ำปกติ',
+    desc: 'น้ำสะอาดไหลเข้าถังพักด้านบน โดยมีแท่งแอนตี้แบคทีเรียดูแลความสะอาดตลอดเวลา',
+    camPos: [1.48, 1.05, 1.58],
+    target: [0, 0.52, 0],
+    tRange: [0.62, 0.78],
+    ambientFill: 0.85,
+    coldFill: 0.22,
+    hotFill: 0.0,
+  },
+  {
+    step: 5,
+    shortLabel: '5. ถังน้ำเย็น',
+    title: 'ขั้นที่ 5: ไหลลงถังน้ำเย็น',
+    desc: 'น้ำสะอาดผ่านฝาแยกน้ำลงสู่ถังล่างที่มีขดลวดคอยล์เย็นช่วยทำความเย็นพร้อมดื่ม',
+    camPos: [1.68, 0.42, 1.38],
+    target: [0.14, 0.22, 0.05],
+    tRange: [0.76, 0.9],
+    ambientFill: 0.85,
+    coldFill: 0.95,
+    hotFill: 0.28,
+  },
+  {
+    step: 6,
+    shortLabel: '6. ถังน้ำร้อน',
+    title: 'ขั้นที่ 6: ไหลเข้าถังน้ำร้อนสแตนเลส',
+    desc: 'น้ำไหลเข้าถังสแตนเลสด้านล่าง พร้อมต้มร้อนเมื่อเปิดสวิตช์ ON ครบทั้ง 3 อุณหภูมิ!',
+    camPos: [-1.38, 0.45, -1.68],
+    target: [-0.06, 0.18, -0.28],
+    tRange: [0.86, 1.0],
+    ambientFill: 0.85,
+    coldFill: 0.95,
+    hotFill: 0.95,
+  },
+];
+
+const DISPENSE_ORDERS = [
+  {
+    id: 'ambient',
+    title: 'ออเดอร์ที่ 1: น้ำอุณหภูมิปกติ',
+    steps: ['1. บิดปุ่มขวาไปรูปหยดน้ำ 💧', '2. กดค้างคันโยกขวา'],
+    icon: Droplets,
+    accent: 'text-sky-700 bg-sky-50 border-sky-200',
+  },
+  {
+    id: 'cold',
+    title: 'ออเดอร์ที่ 2: น้ำเย็นชื่นใจ',
+    steps: ['1. เปิดสวิตช์น้ำเย็น', '2. บิดปุ่มขวาไปรูป ❄', '3. กดค้างคันโยกขวา'],
+    icon: Snowflake,
+    accent: 'text-cyan-700 bg-cyan-50 border-cyan-200',
+  },
+  {
+    id: 'hot',
+    title: 'ออเดอร์ที่ 3: น้ำร้อน (ล็อกกันลวก)',
+    steps: ['1. เปิดสวิตช์น้ำร้อน', '2. กดค้างปุ่ม PUSH + คันโยกซ้าย'],
+    icon: Flame,
+    accent: 'text-orange-700 bg-orange-50 border-orange-200',
+  },
+];
+
+// ============================================================================
+// 2. PROCEDURAL PBR TEXTURES (High-Contrast White Filters, Brushed Aluminum)
+// ============================================================================
+
+function drawRoundedRectPath(ctx, x, y, w, h, r) {
+  if (typeof ctx.roundRect === 'function') {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function createBrushedPanelTexture(maxAnisotropy = 4) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+
+  // Metallic brushed silver gradient
+  const grad = ctx.createLinearGradient(0, 0, 512, 512);
+  grad.addColorStop(0, '#dde2e8');
+  grad.addColorStop(0.45, '#c1c8d1');
+  grad.addColorStop(1, '#a3acb7');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Fine horizontal anisotropic brushed metal lines
+  for (let y = 0; y < 512; y++) {
+    const a = ((y * 17) % 10) * 0.007 + 0.015;
+    ctx.fillStyle = y % 2 === 0 ? `rgba(255,255,255,${a})` : `rgba(15,23,42,${a * 0.8})`;
+    ctx.fillRect(0, y, 512, 1);
+  }
+
+  // Subtle top bevel sheen
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillRect(0, 0, 512, 8);
+
+  // Brand wordmark
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'bold 36px system-ui, -apple-system, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('coway', 256, 62);
+
+  // LED Status Labels Row
+  ctx.fillStyle = '#334155';
+  ctx.font = 'bold 24px system-ui, sans-serif';
+  ctx.fillText('SSS', 112, 146);
+  ctx.font = '700 18px system-ui, sans-serif';
+  ctx.fillText('ECO', 212, 144);
+  ctx.fillText('LOW', 306, 144);
+  ctx.font = 'bold 30px system-ui, sans-serif';
+  ctx.fillText('❄', 400, 149);
+
+  // Subtle hairline divider
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(40, 250);
+  ctx.lineTo(472, 250);
+  ctx.stroke();
+
+  // Rotary selector markings
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 24px system-ui, sans-serif';
+  ctx.fillText('💧', 388, 308);
+  ctx.fillText('❄', 458, 384);
+
+  // PUSH safety text
+  ctx.fillStyle = '#991b1b';
+  ctx.font = 'bold 18px system-ui, sans-serif';
+  ctx.fillText('PUSH', 124, 305);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, maxAnisotropy);
+  return tex;
+}
+
+// Uniform pure white cartridge with crisp, high-contrast black text ONLY (NO color coding!)
+// Repeated cleanly on both opposite sides so text is always readable from left-front camera
+function createWhiteFilterLabelTexture(name, shortDesc, maxAnisotropy = 4) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+
+  // Clean uniform matte white surface
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 1024, 512);
+
+  // Very subtle light-grey technical trim lines (strictly neutral, zero color coding)
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillRect(0, 96, 1024, 5);
+  ctx.fillRect(0, 316, 1024, 5);
+
+  const drawLabelBlock = (cx) => {
+    ctx.textAlign = 'center';
+
+    // Brand header
+    ctx.fillStyle = '#475569';
+    ctx.font = 'bold 22px system-ui, -apple-system, sans-serif';
+    ctx.fillText('coway  •  GENUINE FILTER', cx, 142);
+
+    // High-contrast crisp black filter title
+    ctx.fillStyle = '#020617';
+    ctx.font = '900 40px system-ui, -apple-system, sans-serif';
+    ctx.fillText(name, cx, 210);
+
+    // Short Thai role text
+    ctx.fillStyle = '#1e293b';
+    ctx.font = '700 24px system-ui, -apple-system, sans-serif';
+    ctx.fillText(shortDesc, cx, 260);
+
+    // Technical series code
+    ctx.fillStyle = '#64748b';
+    ctx.font = '600 18px system-ui, sans-serif';
+    ctx.fillText('CHP-264L NEO PLUS', cx, 298);
+
+    // Monochrome barcode
+    ctx.fillStyle = '#0f172a';
+    for (let i = 0; i < 20; i++) {
+      ctx.fillRect(cx - 88 + i * 9, 344, i % 3 === 0 ? 4 : 2, 46);
+    }
+  };
+
+  // Draw on both front/left faces for effortless legibility from any side angle
+  drawLabelBlock(256);
+  drawLabelBlock(768);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(8, maxAnisotropy);
+  return tex;
+}
+
+function createGrateTexture(maxAnisotropy = 4) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#d1d5db';
+  ctx.fillRect(0, 0, 256, 256);
+
+  ctx.fillStyle = '#1e293b';
+  for (let y = 18; y < 238; y += 22) {
+    for (let x = 18; x < 238; x += 26) {
+      drawRoundedRectPath(ctx, x, y, 16, 10, 4);
+      ctx.fill();
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(4, maxAnisotropy);
+  return tex;
+}
+
+// ============================================================================
+// 3. MAIN APPLICATION COMPONENT (ZERO AUDIO / ZERO TTS — PURE VISUAL LEARNING)
+// ============================================================================
+
+export default function App() {
+  // 5-Stage Progress & UI State
+  const [stage, setStage] = useState(1);
+  const [completedStages, setCompletedStages] = useState({
+    1: false,
+    2: false,
+    3: false,
+    4: false,
+    5: false,
+  });
+  const [toast, setToast] = useState(null);
+  const [showCertModal, setShowCertModal] = useState(false);
+  const [cardCollapsed, setCardCollapsed] = useState(false);
+
+  // Stage 1: Guided Tour + Combined X-Ray Exploded View
+  const [exploreIdx, setExploreIdx] = useState(0);
+  const [xrayOn, setXrayOn] = useState(false);
+  const [explodedOn, setExplodedOn] = useState(false);
+
+  // Stage 2: 3D White Filter Assembly (Zero Color Hints)
+  const [activeSlot, setActiveSlot] = useState(1);
+  const [installedFilters, setInstalledFilters] = useState({ 1: null, 2: null, 3: null });
+  const [wobbleFilterId, setWobbleFilterId] = useState(null);
+
+  // Stage 3: Dedicated Water Flow Timeline
+  const [flowStepIdx, setFlowStepIdx] = useState(0);
+  const [flowPlaying, setFlowPlaying] = useState(true);
+
+  // Stage 4: Guided Dispensing Simulator
+  const [orderIdx, setOrderIdx] = useState(0);
+  const [stage4Done, setStage4Done] = useState(false);
+  const [hotSwitchOn, setHotSwitchOn] = useState(false);
+  const [coldSwitchOn, setColdSwitchOn] = useState(false);
+  const [knobMode, setKnobMode] = useState('ambient'); // 'ambient' | 'cold'
+  const [pushSafetyHeld, setPushSafetyHeld] = useState(false);
+  const [dispensingType, setDispensingType] = useState(null); // null | 'ambient' | 'cold' | 'hot'
+  const [cupFill, setCupFill] = useState(0);
+
+  // Stage 5: Sensor Simulator + 2-Step Check
+  const [tankLevel, setTankLevel] = useState(45);
+  const [stage5Step, setStage5Step] = useState('slider'); // 'slider' | 'quiz1' | 'quiz2' | 'done'
+
+  // DOM Refs for Zero-Re-Render 2D Projected Labels (Decoupled from React State!)
+  const mountRef = useRef(null);
+  const trayLabelRefs = useRef({});
+  const drainPinRef = useRef(null);
+  const wobbleTimerRef = useRef(null);
+
+  // Three.js Camera Control Refs
+  const sceneRefs = useRef({
+    camera: null,
+    controls: null,
+    targetCamPos: new THREE.Vector3(0.32, 0.46, 2.25),
+    targetLookAt: new THREE.Vector3(0, 0.34, 0.34),
+    isFlying: false,
+    isPortrait: false,
+  });
+
+  // Latest React State Mirror for 60fps WebGL Loop
+  const stateRef = useRef({});
+  stateRef.current = {
+    stage,
+    exploreIdx,
+    xrayOn,
+    explodedOn,
+    activeSlot,
+    installedFilters,
+    wobbleFilterId,
+    flowStepIdx,
+    flowPlaying,
+    orderIdx,
+    stage4Done,
+    hotSwitchOn,
+    coldSwitchOn,
+    knobMode,
+    pushSafetyHeld,
+    dispensingType,
+    cupFill,
+    tankLevel,
+    stage5Step,
+  };
+
+  const showToast = useCallback((text, type = 'info') => {
+    setToast({ text, type });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 3600);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  // Smooth Camera Glide with Automatic Mobile Portrait Distance Framing
+  const flyCameraTo = useCallback((posArr, targetArr) => {
+    const tVec = new THREE.Vector3(...targetArr);
+    const pVec = new THREE.Vector3(...posArr);
+    if (sceneRefs.current.isPortrait) {
+      // Pull camera back ~22% on narrow portrait phones so machine never clips
+      const offset = pVec.clone().sub(tVec).multiplyScalar(1.22);
+      pVec.copy(tVec).add(offset);
+    }
+    sceneRefs.current.targetCamPos.copy(pVec);
+    sceneRefs.current.targetLookAt.copy(tVec);
+    sceneRefs.current.isFlying = true;
+  }, []);
+
+  // Reset Camera per active stage
+  const resetCamera = useCallback(() => {
+    if (stage === 1) {
+      if (explodedOn) {
+        flyCameraTo([2.2, 0.95, 2.55], [0, 0.12, 0]);
+      } else {
+        const s = EXPLORE_STEPS[exploreIdx];
+        flyCameraTo(s.camPos, s.target);
+      }
+    } else if (stage === 2) {
+      flyCameraTo([-2.42, 0.24, 1.62], [-0.58, -0.26, 0.05]);
+    } else if (stage === 3) {
+      const fs = WATER_FLOW_STEPS[flowStepIdx];
+      flyCameraTo(fs.camPos, fs.target);
+    } else if (stage === 4) {
+      flyCameraTo([0.05, 0.28, 2.22], [0, 0.2, 0.42]);
+    } else if (stage === 5) {
+      if (stage5Step === 'quiz2') {
+        flyCameraTo([-1.85, -0.18, -1.28], [-0.42, -0.56, -0.22]);
+      } else {
+        flyCameraTo([1.5, 1.1, 1.55], [0.05, 0.52, 0.05]);
+      }
+    }
+  }, [stage, exploreIdx, explodedOn, flowStepIdx, stage5Step, flyCameraTo]);
+
+  // Stage 1: Go to Explore Step
+  const goToExploreStep = useCallback(
+    (idx) => {
+      const clamped = Math.max(0, Math.min(EXPLORE_STEPS.length - 1, idx));
+      setExploreIdx(clamped);
+      const stepObj = EXPLORE_STEPS[clamped];
+      if (!explodedOn) {
+        setXrayOn(stepObj.autoXray);
+      }
+      flyCameraTo(stepObj.camPos, stepObj.target);
+      if (clamped === EXPLORE_STEPS.length - 1) {
+        setCompletedStages((cs) => ({ ...cs, 1: true }));
+      }
+    },
+    [explodedOn, flyCameraTo]
+  );
+
+  // Stage 1: X-Ray Toggle (Synced cleanly with Exploded View)
+  const toggleXray = useCallback(() => {
+    if (explodedOn) {
+      // Turning off X-Ray while Exploded View is active cleanly exits Exploded View too
+      setExplodedOn(false);
+      setXrayOn(false);
+      const stepObj = EXPLORE_STEPS[exploreIdx];
+      flyCameraTo(stepObj.camPos, stepObj.target);
+    } else {
+      setXrayOn((v) => !v);
+    }
+  }, [explodedOn, exploreIdx, flyCameraTo]);
+
+  // Stage 1: Combined Exploded View + X-Ray Toggle (ALWAYS activates X-Ray)
+  const toggleExplodedWithXray = useCallback(() => {
+    setExplodedOn((prev) => {
+      const next = !prev;
+      if (next) {
+        setXrayOn(true);
+        flyCameraTo([2.2, 0.95, 2.55], [0, 0.12, 0]);
+      } else {
+        const stepObj = EXPLORE_STEPS[exploreIdx];
+        setXrayOn(stepObj.autoXray);
+        flyCameraTo(stepObj.camPos, stepObj.target);
+      }
+      return next;
+    });
+  }, [exploreIdx, flyCameraTo]);
+
+  // Switch Stage Handler
+  const handleSelectStage = useCallback(
+    (newStage) => {
+      setStage(newStage);
+      setCardCollapsed(false);
+      setDispensingType(null);
+      setPushSafetyHeld(false);
+      setToast(null);
+
+      if (newStage === 1) {
+        setExplodedOn(false);
+        const s = EXPLORE_STEPS[exploreIdx];
+        setXrayOn(s.autoXray);
+        flyCameraTo(s.camPos, s.target);
+      } else if (newStage === 2) {
+        setExplodedOn(false);
+        setXrayOn(false);
+        flyCameraTo([-2.42, 0.24, 1.62], [-0.58, -0.26, 0.05]);
+      } else if (newStage === 3) {
+        setExplodedOn(false);
+        setXrayOn(true);
+        setFlowStepIdx(0);
+        setFlowPlaying(true);
+        flyCameraTo(WATER_FLOW_STEPS[0].camPos, WATER_FLOW_STEPS[0].target);
+      } else if (newStage === 4) {
+        setExplodedOn(false);
+        setXrayOn(false);
+        flyCameraTo([0.05, 0.28, 2.22], [0, 0.2, 0.42]);
+      } else if (newStage === 5) {
+        setExplodedOn(false);
+        setXrayOn(true);
+        if (stage5Step === 'quiz2') {
+          flyCameraTo([-1.85, -0.18, -1.28], [-0.42, -0.56, -0.22]);
+        } else {
+          flyCameraTo([1.5, 1.1, 1.55], [0.05, 0.52, 0.05]);
+        }
+      }
+    },
+    [exploreIdx, stage5Step, flyCameraTo]
+  );
+
+  // ============================================================================
+  // 4. STAGE 2, 3, 4, 5 INTERACTIVE GAMEPLAY HANDLERS (ZERO SOFT-LOCKS)
+  // ============================================================================
+
+  // Stage 2: Replay Filter Assembly
+  const replayStage2 = useCallback(() => {
+    setInstalledFilters({ 1: null, 2: null, 3: null });
+    setActiveSlot(1);
+    setWobbleFilterId(null);
+    flyCameraTo([-2.42, 0.24, 1.62], [-0.58, -0.26, 0.05]);
+  }, [flyCameraTo]);
+
+  // Stage 2: Select a 3D White Filter
+  const handlePickFilter = useCallback(
+    (filterId) => {
+      if (stage !== 2) return;
+      if (Object.values(installedFilters).includes(filterId)) return;
+
+      const filterObj = FILTERS_DATA.find((f) => f.id === filterId);
+      if (!filterObj) return;
+
+      if (filterObj.slot === activeSlot) {
+        const nextInstalled = { ...installedFilters, [activeSlot]: filterId };
+        setInstalledFilters(nextInstalled);
+        showToast(`ถูกต้อง! ใส่ ${filterObj.name} ลงช่องที่ ${activeSlot} เรียบร้อย`, 'success');
+
+        if (activeSlot < 3) {
+          setActiveSlot((s) => s + 1);
+        } else {
+          setCompletedStages((cs) => ({ ...cs, 2: true }));
+          showToast('เยี่ยมมาก! ประกอบไส้กรองครบ 3 ขั้นตอนแล้ว', 'success');
+        }
+      } else {
+        if (wobbleTimerRef.current) clearTimeout(wobbleTimerRef.current);
+        setWobbleFilterId(filterId);
+        wobbleTimerRef.current = setTimeout(() => setWobbleFilterId(null), 550);
+        const needed = FILTERS_DATA.find((f) => f.slot === activeSlot);
+        showToast(needed ? needed.hint : 'ลองเลือกไส้กรองให้ตรงกับช่องที่กะพริบนะครับ', 'error');
+      }
+    },
+    [stage, activeSlot, installedFilters, showToast]
+  );
+
+  const pickFilterRef = useRef(handlePickFilter);
+  pickFilterRef.current = handlePickFilter;
+
+  useEffect(() => {
+    return () => {
+      if (wobbleTimerRef.current) clearTimeout(wobbleTimerRef.current);
+    };
+  }, []);
+
+  // Stage 3: Play/Pause with Clean Restart from Step 1 if already at Step 6
+  const handleToggleFlowPlay = useCallback(() => {
+    setFlowPlaying((wasPlaying) => {
+      if (!wasPlaying && flowStepIdx >= WATER_FLOW_STEPS.length - 1) {
+        setFlowStepIdx(0);
+        flyCameraTo(WATER_FLOW_STEPS[0].camPos, WATER_FLOW_STEPS[0].target);
+      }
+      return !wasPlaying;
+    });
+  }, [flowStepIdx, flyCameraTo]);
+
+  // Stage 3: Auto-Play 6-Step Water Flow Timeline
+  useEffect(() => {
+    if (stage !== 3 || !flowPlaying) return;
+    const timer = setInterval(() => {
+      setFlowStepIdx((prev) => {
+        if (prev >= WATER_FLOW_STEPS.length - 1) {
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 3300);
+    return () => clearInterval(timer);
+  }, [stage, flowPlaying]);
+
+  // Sync camera & completion cleanly when flowStepIdx advances
+  useEffect(() => {
+    if (stage !== 3) return;
+    const fs = WATER_FLOW_STEPS[flowStepIdx];
+    if (fs) {
+      flyCameraTo(fs.camPos, fs.target);
+    }
+    if (flowStepIdx === WATER_FLOW_STEPS.length - 1) {
+      setCompletedStages((cs) => (cs[3] ? cs : { ...cs, 3: true }));
+      if (flowPlaying) {
+        const stopTimer = setTimeout(() => setFlowPlaying(false), 2600);
+        return () => clearTimeout(stopTimer);
+      }
+    }
+  }, [stage, flowStepIdx, flowPlaying, flyCameraTo]);
+
+  // Stage 4: Replay Dispensing Simulator
+  const replayStage4 = useCallback(() => {
+    setOrderIdx(0);
+    setStage4Done(false);
+    setCupFill(0);
+    setDispensingType(null);
+    setPushSafetyHeld(false);
+    setHotSwitchOn(false);
+    setColdSwitchOn(false);
+    setKnobMode('ambient');
+  }, []);
+
+  // Stage 4: Dispensing Simulator Logic (Single-Finger Effortless PUSH + Left Lever)
+  const attemptDispense = useCallback(
+    (side, forcePush = false) => {
+      if (stage4Done || cupFill >= 100) return;
+      const currentOrder = DISPENSE_ORDERS[orderIdx];
+      if (!currentOrder) return;
+
+      if (side === 'right') {
+        if (currentOrder.id === 'hot') {
+          showToast('ออเดอร์นี้เป็นน้ำร้อน ต้องใช้คันโยกซ้ายนะครับ', 'error');
+          return;
+        }
+        if (knobMode === 'cold' && !coldSwitchOn) {
+          showToast('กรุณากดเปิด "สวิตช์น้ำเย็น" ก่อนกดน้ำเย็นนะครับ', 'error');
+          return;
+        }
+        if (currentOrder.id === 'ambient' && knobMode !== 'ambient') {
+          showToast('ลูกค้าสั่งน้ำปกติ กรุณาบิดปุ่มขวาไปรูปหยดน้ำ 💧', 'error');
+          return;
+        }
+        if (currentOrder.id === 'cold' && knobMode !== 'cold') {
+          showToast('ลูกค้าสั่งน้ำเย็น กรุณาบิดปุ่มขวาไปรูปเกล็ดหิมะ ❄', 'error');
+          return;
+        }
+        setDispensingType(knobMode);
+      } else if (side === 'left') {
+        if (currentOrder.id !== 'hot') {
+          showToast('ออเดอร์นี้ไม่ใช่น้ำร้อน กรุณาใช้คันโยกขวาครับ', 'error');
+          return;
+        }
+        if (!hotSwitchOn) {
+          showToast('กรุณากดเปิด "สวิตช์น้ำร้อน" ก่อนกดน้ำร้อนนะครับ', 'error');
+          return;
+        }
+        if (!pushSafetyHeld && !forcePush) {
+          showToast('ระบบกันลวกทำงาน! ต้องกดปุ่ม PUSH ค้างพร้อมคันโยกซ้าย', 'error');
+          return;
+        }
+        if (forcePush) setPushSafetyHeld(true);
+        setDispensingType('hot');
+      }
+    },
+    [stage4Done, cupFill, orderIdx, knobMode, coldSwitchOn, hotSwitchOn, pushSafetyHeld, showToast]
+  );
+
+  const stopDispense = useCallback(() => {
+    setDispensingType(null);
+    setPushSafetyHeld(false);
+  }, []);
+
+  // Pure fill interval (NO side-effects inside state updater!)
+  useEffect(() => {
+    if (!dispensingType || stage !== 4) return;
+    const timer = setInterval(() => {
+      setCupFill((prev) => Math.min(100, prev + 5));
+    }, 55);
+    return () => clearInterval(timer);
+  }, [dispensingType, stage]);
+
+  // Clean Order Completion Effect (Zero React StrictMode Double-Trigger Bugs!)
+  useEffect(() => {
+    if (stage !== 4 || cupFill < 100 || stage4Done) return;
+
+    setDispensingType(null);
+    setPushSafetyHeld(false);
+
+    if (orderIdx < DISPENSE_ORDERS.length - 1) {
+      showToast(`เสิร์ฟ${DISPENSE_ORDERS[orderIdx].title}เรียบร้อย!`, 'success');
+      const nextTimer = setTimeout(() => {
+        setOrderIdx((i) => i + 1);
+        setCupFill(0);
+      }, 850);
+      return () => clearTimeout(nextTimer);
+    } else {
+      setStage4Done(true);
+      setCompletedStages((cs) => ({ ...cs, 4: true }));
+      showToast('เก่งมาก! คุณกดน้ำได้ครบทั้ง 3 อุณหภูมิอย่างถูกต้องแล้ว', 'success');
+    }
+  }, [stage, cupFill, orderIdx, stage4Done, showToast]);
+
+  // Stage 5: Red Drain Valve Found & Replay
+  const handleDrainValveFound = useCallback(() => {
+    if (stage !== 5 || stage5Step !== 'quiz2') return;
+    setStage5Step('done');
+    setCompletedStages((cs) => ({ ...cs, 5: true }));
+    setShowCertModal(true);
+  }, [stage, stage5Step]);
+
+  const replayStage5 = useCallback(() => {
+    setStage5Step('slider');
+    setTankLevel(45);
+    flyCameraTo([1.5, 1.1, 1.55], [0.05, 0.52, 0.05]);
+  }, [flyCameraTo]);
+
+  const drainCallbackRef = useRef(handleDrainValveFound);
+  drainCallbackRef.current = handleDrainValveFound;
+
+  const toastCallbackRef = useRef(showToast);
+  toastCallbackRef.current = showToast;
+
+  // ============================================================================
+  // 5. THREE.JS PHOTOREALISTIC STUDIO SCENE & LOCKED 60FPS ANIMATION LOOP
+  // ============================================================================
+
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    // WebGL Renderer (Capped DPR <= 2)
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+    // Clean Studio Scene + PBR RoomEnvironment
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#eef2f6');
+    scene.fog = new THREE.Fog('#eef2f6', 7.5, 16);
+
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmrem.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    roomEnv.dispose();
+
+    // Camera & OrbitControls
+    const initialAspect = container.clientWidth / Math.max(1, container.clientHeight);
+    sceneRefs.current.isPortrait = initialAspect < 0.85;
+
+    const camera = new THREE.PerspectiveCamera(38, initialAspect, 0.1, 30);
+    if (sceneRefs.current.isPortrait) {
+      camera.position.set(0.39, 0.49, 2.66);
+      sceneRefs.current.targetCamPos.set(0.39, 0.49, 2.66);
+    } else {
+      camera.position.set(0.32, 0.46, 2.25);
+      sceneRefs.current.targetCamPos.set(0.32, 0.46, 2.25);
+    }
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.075;
+    controls.minDistance = 1.05;
+    controls.maxDistance = 4.9;
+    controls.maxPolarAngle = Math.PI * 0.53;
+    controls.target.set(0, 0.34, 0.34);
+
+    const onControlStart = () => {
+      sceneRefs.current.isFlying = false;
+    };
+    controls.addEventListener('start', onControlStart);
+
+    sceneRefs.current.camera = camera;
+    sceneRefs.current.controls = controls;
+
+    // Track disposable textures explicitly
+    const createdTextures = [];
+    const trackTex = (tex) => {
+      createdTextures.push(tex);
+      return tex;
+    };
+
+    // Studio Lighting (Key + Cool Rim + Soft Fill)
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.38);
+    keyLight.position.set(3.2, 5.2, 4.2);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xdbeafe, 0.78);
+    rimLight.position.set(-3.8, 3.0, -2.5);
+    scene.add(rimLight);
+
+    const fillLight = new THREE.DirectionalLight(0xffffff, 0.48);
+    fillLight.position.set(-2.5, 1.5, 3.0);
+    scene.add(fillLight);
+
+    // Soft Studio Floor
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(6.5, 64),
+      new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.78, metalness: 0.04 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.82;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // ========================================================================
+    // BUILD SLIM PHOTOREALISTIC COWAY CHP-264L (NEO PLUS) — ZERO Z-FIGHTING
+    // ========================================================================
+    const machineGroup = new THREE.Group();
+    scene.add(machineGroup);
+
+    // Shared PBR Materials
+    const outerBodyMat = new THREE.MeshPhysicalMaterial({
+      color: '#f6f8fa',
+      roughness: 0.16,
+      metalness: 0.02,
+      clearcoat: 0.88,
+      clearcoatRoughness: 0.12,
+      transparent: true,
+      opacity: 1.0,
+    });
+    const sideCoverMat = outerBodyMat.clone();
+    const topLidMat = outerBodyMat.clone();
+
+    const frontPanelMat = new THREE.MeshStandardMaterial({
+      map: trackTex(createBrushedPanelTexture(maxAniso)),
+      roughness: 0.25,
+      metalness: 0.82,
+      emissive: '#0284c7',
+      emissiveIntensity: 0,
+    });
+
+    const chromeMat = new THREE.MeshStandardMaterial({
+      color: '#e2e8f0',
+      roughness: 0.14,
+      metalness: 0.95,
+    });
+
+    const creamTankMat = new THREE.MeshPhysicalMaterial({
+      color: '#f5efe6',
+      roughness: 0.28,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      emissive: '#0284c7',
+      emissiveIntensity: 0,
+    });
+
+    const stainlessMat = new THREE.MeshStandardMaterial({
+      color: '#cbd5e1',
+      roughness: 0.24,
+      metalness: 0.88,
+      emissive: '#ea580c',
+      emissiveIntensity: 0,
+    });
+
+    // 1. Slim, Tall, Deep Main Chassis (RoundedBoxGeometry, Cleanly Separated Seams)
+    const bodyShell = new THREE.Mesh(new RoundedBoxGeometry(0.82, 1.52, 1.06, 6, 0.068), outerBodyMat);
+    bodyShell.position.set(0, -0.04, 0);
+    bodyShell.castShadow = true;
+    bodyShell.receiveShadow = true;
+    bodyShell.renderOrder = 10;
+    bodyShell.userData = { isXrayShell: true };
+    machineGroup.add(bodyShell);
+
+    // Side Ventilation Louvers (Right side, safely offset from chassis surface)
+    const louverMat = new THREE.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.45 });
+    for (let i = 0; i < 6; i++) {
+      const louver = new THREE.Mesh(new RoundedBoxGeometry(0.016, 0.014, 0.44, 2, 0.004), louverMat);
+      louver.position.set(0.419, 0.42 - i * 0.038, -0.06);
+      louver.userData = { isXrayShell: true };
+      machineGroup.add(louver);
+    }
+
+    // 2. Removable Left Service Cover (Non-overlapping seam: chassis left=-0.41, cover inner=-0.413)
+    const sideCover = new THREE.Mesh(new RoundedBoxGeometry(0.032, 0.88, 0.70, 4, 0.012), sideCoverMat);
+    sideCover.position.set(-0.429, -0.18, 0.04);
+    sideCover.castShadow = true;
+    sideCover.renderOrder = 11;
+    sideCover.userData = { isXrayShell: true };
+    machineGroup.add(sideCover);
+
+    // 3. Removable Top Cover (Non-overlapping seam: chassis top=+0.72, lid bottom=+0.723)
+    const topLid = new THREE.Mesh(new RoundedBoxGeometry(0.83, 0.058, 1.07, 5, 0.022), topLidMat);
+    topLid.position.set(0, 0.752, 0);
+    topLid.castShadow = true;
+    topLid.renderOrder = 11;
+    topLid.userData = { isXrayShell: true };
+    machineGroup.add(topLid);
+
+    // 4. Front Control Fascia + Recessed Dispensing Alcove
+    const frontPanelGroup = new THREE.Group();
+    frontPanelGroup.position.set(0, 0.43, 0.545);
+    machineGroup.add(frontPanelGroup);
+
+    const panelPlate = new THREE.Mesh(new RoundedBoxGeometry(0.66, 0.46, 0.038, 4, 0.014), frontPanelMat);
+    panelPlate.castShadow = true;
+    frontPanelGroup.add(panelPlate);
+
+    // Sleek Recessed Dispensing Alcove Backing Plate below fascia
+    const alcoveBack = new THREE.Mesh(
+      new RoundedBoxGeometry(0.62, 0.82, 0.02, 3, 0.008),
+      new THREE.MeshStandardMaterial({ color: '#dde3ea', roughness: 0.4, metalness: 0.12 })
+    );
+    alcoveBack.position.set(0, -0.64, -0.004);
+    frontPanelGroup.add(alcoveBack);
+
+    // LED Indicator Buttons (Hot & Cold)
+    const hotLedMat = new THREE.MeshStandardMaterial({
+      color: '#475569',
+      emissive: '#f97316',
+      emissiveIntensity: 0,
+      roughness: 0.2,
+    });
+    const hotLed = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.016, 24), hotLedMat);
+    hotLed.rotation.x = Math.PI / 2;
+    hotLed.position.set(-0.18, 0.06, 0.022);
+    hotLed.userData = { interactive: 'hotSwitch' };
+    frontPanelGroup.add(hotLed);
+
+    const coldLedMat = new THREE.MeshStandardMaterial({
+      color: '#475569',
+      emissive: '#06b6d4',
+      emissiveIntensity: 0,
+      roughness: 0.2,
+    });
+    const coldLed = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.016, 24), coldLedMat);
+    coldLed.rotation.x = Math.PI / 2;
+    coldLed.position.set(0.18, 0.06, 0.022);
+    coldLed.userData = { interactive: 'coldSwitch' };
+    frontPanelGroup.add(coldLed);
+
+    // Red-Accented Cylindrical PUSH Safety Button (Left)
+    const pushBtnGroup = new THREE.Group();
+    pushBtnGroup.position.set(-0.17, -0.11, 0.032);
+    frontPanelGroup.add(pushBtnGroup);
+
+    const pushRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.044, 0.007, 12, 32),
+      new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.3, metalness: 0.4 })
+    );
+    pushBtnGroup.add(pushRing);
+
+    const pushCap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.042, 0.032, 28), chromeMat);
+    pushCap.rotation.x = Math.PI / 2;
+    pushCap.userData = { interactive: 'pushSafety' };
+    pushBtnGroup.add(pushCap);
+
+    // Metallic Rotary Selector Dial (Right: Water Drop vs Snowflake)
+    const knobGroup = new THREE.Group();
+    knobGroup.position.set(0.17, -0.11, 0.034);
+    frontPanelGroup.add(knobGroup);
+
+    const knobBase = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.052, 0.034, 32), chromeMat);
+    knobBase.rotation.x = Math.PI / 2;
+    knobBase.userData = { interactive: 'rotaryKnob' };
+    knobGroup.add(knobBase);
+
+    const knobPointer = new THREE.Mesh(
+      new THREE.BoxGeometry(0.011, 0.042, 0.042),
+      new THREE.MeshStandardMaterial({ color: '#0284c7', roughness: 0.2 })
+    );
+    knobPointer.position.set(0, 0.02, 0.005);
+    knobPointer.userData = { interactive: 'rotaryKnob' };
+    knobGroup.add(knobPointer);
+
+    // Translucent Polycarbonate Levers & Chrome Nozzles (Aligned on exact Z = 0.625 with Cup!)
+    const leverMat = new THREE.MeshPhysicalMaterial({
+      color: '#e2e8f0',
+      roughness: 0.08,
+      transmission: 0.65,
+      transparent: true,
+      opacity: 0.84,
+    });
+    const leftLever = new THREE.Mesh(new RoundedBoxGeometry(0.13, 0.16, 0.022, 3, 0.006), leverMat);
+    leftLever.position.set(-0.17, -0.34, 0.028);
+    frontPanelGroup.add(leftLever);
+
+    const rightLever = new THREE.Mesh(new RoundedBoxGeometry(0.13, 0.16, 0.022, 3, 0.006), leverMat);
+    rightLever.position.set(0.17, -0.34, 0.028);
+    frontPanelGroup.add(rightLever);
+
+    // Forward-extended Chrome Spout Housings + Nozzles (z local 0.08 -> world z 0.625)
+    const spoutHousingGeo = new RoundedBoxGeometry(0.05, 0.04, 0.11, 3, 0.01);
+    const leftSpoutH = new THREE.Mesh(spoutHousingGeo, outerBodyMat);
+    leftSpoutH.position.set(-0.17, -0.22, 0.05);
+    const rightSpoutH = new THREE.Mesh(spoutHousingGeo, outerBodyMat);
+    rightSpoutH.position.set(0.17, -0.22, 0.05);
+    frontPanelGroup.add(leftSpoutH, rightSpoutH);
+
+    const nozzleGeo = new THREE.CylinderGeometry(0.015, 0.012, 0.055, 16);
+    const leftNozzle = new THREE.Mesh(nozzleGeo, chromeMat);
+    leftNozzle.position.set(-0.17, -0.255, 0.08);
+    const rightNozzle = new THREE.Mesh(nozzleGeo, chromeMat);
+    rightNozzle.position.set(0.17, -0.255, 0.08);
+    frontPanelGroup.add(leftNozzle, rightNozzle);
+
+    // 5. Protruding Front Drip Tray with Stainless Slotted Grate (Non-overlapping)
+    const dripTrayGroup = new THREE.Group();
+    dripTrayGroup.position.set(0, -0.71, 0.66);
+    machineGroup.add(dripTrayGroup);
+
+    const trayBody = new THREE.Mesh(new RoundedBoxGeometry(0.72, 0.092, 0.30, 4, 0.02), outerBodyMat);
+    trayBody.castShadow = true;
+    dripTrayGroup.add(trayBody);
+
+    const trayGrate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.64, 0.008, 0.24),
+      new THREE.MeshStandardMaterial({
+        map: trackTex(createGrateTexture(maxAniso)),
+        roughness: 0.25,
+        metalness: 0.88,
+      })
+    );
+    trayGrate.position.y = 0.051; // Cleanly above trayBody top (0.046)
+    dripTrayGroup.add(trayGrate);
+
+    // 6. 3D Glass Cup + Water Stream + Steam/Mist (Exact Z = 0.625 Alignment with Nozzles!)
+    const cupGroup = new THREE.Group();
+    cupGroup.position.set(0.17, -0.52, 0.625);
+    machineGroup.add(cupGroup);
+
+    const cupLathePoints = [
+      new THREE.Vector2(0.0, 0.0),
+      new THREE.Vector2(0.068, 0.0),
+      new THREE.Vector2(0.084, 0.24),
+      new THREE.Vector2(0.078, 0.24),
+      new THREE.Vector2(0.064, 0.012),
+      new THREE.Vector2(0.0, 0.012),
+    ];
+    const glassCup = new THREE.Mesh(
+      new THREE.LatheGeometry(cupLathePoints, 32),
+      new THREE.MeshPhysicalMaterial({
+        color: '#ffffff',
+        roughness: 0.06,
+        transmission: 0.88,
+        transparent: true,
+        opacity: 0.48,
+        ior: 1.48,
+        depthWrite: false,
+      })
+    );
+    glassCup.position.y = -0.14;
+    glassCup.renderOrder = 9;
+    cupGroup.add(glassCup);
+
+    const cupWaterMat = new THREE.MeshPhysicalMaterial({
+      color: '#38bdf8',
+      roughness: 0.1,
+      transparent: true,
+      opacity: 0.78,
+    });
+    const cupWater = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.062, 0.21, 24), cupWaterMat);
+    cupWater.position.y = -0.13;
+    cupWater.scale.y = 0.001;
+    cupWater.renderOrder = 8;
+    cupGroup.add(cupWater);
+
+    // Water Stream pours straight from Nozzle (y = 0.15, z = 0.625) into Glass Cup (y = -0.60, z = 0.625)
+    const streamMat = new THREE.MeshPhysicalMaterial({
+      color: '#7dd3fc',
+      roughness: 0.06,
+      transparent: true,
+      opacity: 0.86,
+    });
+    const waterStream = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.011, 0.72, 12), streamMat);
+    waterStream.position.set(0.17, -0.21, 0.625);
+    waterStream.visible = false;
+    waterStream.renderOrder = 7;
+    machineGroup.add(waterStream);
+
+    const steamGroup = new THREE.Group();
+    const steamMeshes = [];
+    const steamMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.42, depthWrite: false });
+    for (let i = 0; i < 10; i++) {
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.018 + (i % 3) * 0.006, 10, 10), steamMat);
+      p.position.set(((i % 5) - 2) * 0.02, (i / 10) * 0.22, ((i % 3) - 1) * 0.02);
+      steamGroup.add(p);
+      steamMeshes.push(p);
+    }
+    steamGroup.visible = false;
+    cupGroup.add(steamGroup);
+
+    // ========================================================================
+    // INTERNAL ASSEMBLIES (Clean Transparency RenderOrder 1..6)
+    // ========================================================================
+    const internalGroup = new THREE.Group();
+    machineGroup.add(internalGroup);
+
+    // A. Top Inner Cover + Orange Silicone Sealing Gasket + Antibacterial Cartridge
+    const innerCoverGroup = new THREE.Group();
+    innerCoverGroup.position.set(0, 0.68, -0.02);
+    internalGroup.add(innerCoverGroup);
+
+    const innerCoverPlate = new THREE.Mesh(new RoundedBoxGeometry(0.66, 0.032, 0.78, 3, 0.01), creamTankMat);
+    innerCoverPlate.renderOrder = 5;
+    innerCoverGroup.add(innerCoverPlate);
+
+    const gasketMat = new THREE.MeshStandardMaterial({ color: '#f97316', roughness: 0.38 });
+    const gasket = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.011, 10, 40), gasketMat);
+    gasket.rotation.x = Math.PI / 2;
+    gasket.scale.set(1.02, 1.24, 1);
+    gasket.position.y = -0.016;
+    innerCoverGroup.add(gasket);
+
+    const antiBacGroup = new THREE.Group();
+    antiBacGroup.position.set(0, -0.14, 0);
+    innerCoverGroup.add(antiBacGroup);
+    const antiBacCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.038, 0.038, 0.21, 20),
+      new THREE.MeshStandardMaterial({ color: '#f1f5f9', roughness: 0.3 })
+    );
+    antiBacGroup.add(antiBacCore);
+    for (let r = 0; r < 6; r++) {
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.041, 0.005, 8, 20), gasketMat);
+      rib.rotation.x = Math.PI / 2;
+      rib.position.y = -0.08 + r * 0.032;
+      antiBacGroup.add(rib);
+    }
+
+    // B. Ambient Water Tank + Animated Water Mesh
+    const ambientTank = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.32, 0.74, 4, 0.02), creamTankMat);
+    ambientTank.position.set(0, 0.5, -0.02);
+    ambientTank.renderOrder = 4;
+    internalGroup.add(ambientTank);
+
+    const ambientWaterMat = new THREE.MeshPhysicalMaterial({
+      color: '#38bdf8',
+      roughness: 0.12,
+      transparent: true,
+      opacity: 0.56,
+      depthWrite: false,
+    });
+    const ambientWaterMesh = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.26, 0.68), ambientWaterMat);
+    ambientWaterMesh.position.set(0, 0.44, -0.02);
+    ambientWaterMesh.renderOrder = 2;
+    internalGroup.add(ambientWaterMesh);
+
+    // 3 Water Level Sensors (Bottom White, Middle Purple, Top Light-Grey)
+    const makeSensor = (yPos, baseColor, label) => {
+      const grp = new THREE.Group();
+      grp.position.set(0.06, yPos, 0.24);
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.04, 0.03, 0.11),
+        new THREE.MeshStandardMaterial({ color: baseColor, roughness: 0.3 })
+      );
+      body.userData = { interactive: 'sensor', sensorLabel: label };
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: baseColor,
+        transparent: true,
+        opacity: 0.2,
+        depthWrite: false,
+      });
+      const halo = new THREE.Mesh(new THREE.SphereGeometry(0.046, 16, 16), haloMat);
+      halo.renderOrder = 3;
+      grp.add(body, halo);
+      internalGroup.add(grp);
+      return { grp, haloMat };
+    };
+    const sensorLow = makeSensor(0.41, '#f8fafc', 'เซ็นเซอร์สีขาว (ล่าง): อนุญาตให้ระบบน้ำร้อน-เย็นทำงาน');
+    const sensorFull = makeSensor(0.52, '#a855f7', 'เซ็นเซอร์สีม่วง (กลาง): ระดับน้ำเต็มพร้อมใช้งาน');
+    const sensorOverflow = makeSensor(0.62, '#94a3b8', 'เซ็นเซอร์สีเทา (บนสุด): ตัดน้ำทันทีเพื่อป้องกันน้ำล้น');
+
+    // C. Cold Tank + Helical Cooling Coil
+    class HelixCurve extends THREE.Curve {
+      getPoint(t) {
+        const turns = 5;
+        const angle = t * Math.PI * 2 * turns;
+        const radius = 0.102;
+        return new THREE.Vector3(Math.cos(angle) * radius, (t - 0.5) * 0.25, Math.sin(angle) * radius);
+      }
+    }
+    const coilMat = new THREE.MeshStandardMaterial({
+      color: '#cbd5e1',
+      roughness: 0.18,
+      metalness: 0.92,
+      emissive: '#0284c7',
+      emissiveIntensity: 0.12,
+    });
+    const coolingCoil = new THREE.Mesh(new THREE.TubeGeometry(new HelixCurve(), 96, 0.013, 12, false), coilMat);
+    coolingCoil.position.set(0.14, 0.21, 0.06);
+    internalGroup.add(coolingCoil);
+
+    const coldWaterMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.126, 0.126, 0.27, 24),
+      new THREE.MeshPhysicalMaterial({
+        color: '#0ea5e9',
+        roughness: 0.1,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+      })
+    );
+    coldWaterMesh.position.set(0.14, 0.21, 0.06);
+    coldWaterMesh.renderOrder = 2;
+    internalGroup.add(coldWaterMesh);
+
+    // D. Brushed Stainless Steel Hot Water Tank + Heating Coil
+    const hotTankGroup = new THREE.Group();
+    hotTankGroup.position.set(-0.06, 0.19, -0.31);
+    internalGroup.add(hotTankGroup);
+
+    const hotTankBody = new THREE.Mesh(new RoundedBoxGeometry(0.36, 0.25, 0.21, 4, 0.02), stainlessMat);
+    hotTankGroup.add(hotTankBody);
+
+    const hotGlowMat = new THREE.MeshStandardMaterial({
+      color: '#f97316',
+      emissive: '#ea580c',
+      emissiveIntensity: 0.2,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const hotCoilBase = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.042, 0.17), hotGlowMat);
+    hotCoilBase.position.y = -0.09;
+    hotTankGroup.add(hotCoilBase);
+
+    // E. 3 Realistic White 3D Filter Cartridges (NO COLOR CODING!) + 3D Presentation Tray
+    const slotPositions = {
+      1: new THREE.Vector3(-0.23, -0.24, 0.24),
+      2: new THREE.Vector3(-0.23, -0.24, 0.04),
+      3: new THREE.Vector3(-0.23, -0.24, -0.16),
+    };
+
+    const trayGroup = new THREE.Group();
+    trayGroup.position.set(-1.14, -0.78, 0.04);
+    trayGroup.visible = false;
+    scene.add(trayGroup);
+
+    const trayBase = new THREE.Mesh(
+      new RoundedBoxGeometry(0.34, 0.05, 0.88, 4, 0.015),
+      new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.28, metalness: 0.06 })
+    );
+    trayBase.castShadow = true;
+    trayBase.receiveShadow = true;
+    trayGroup.add(trayBase);
+
+    const trayFilterPositions = {};
+    TRAY_ORDER.forEach((fid, idx) => {
+      trayFilterPositions[fid] = new THREE.Vector3(-1.14, -0.49, 0.26 - idx * 0.22);
+    });
+
+    const filterObjects = {};
+    const filterLatheProfile = [
+      new THREE.Vector2(0.0, -0.25),
+      new THREE.Vector2(0.068, -0.25),
+      new THREE.Vector2(0.072, -0.23),
+      new THREE.Vector2(0.072, 0.21),
+      new THREE.Vector2(0.058, 0.235),
+      new THREE.Vector2(0.058, 0.265),
+      new THREE.Vector2(0.036, 0.275),
+      new THREE.Vector2(0.036, 0.295),
+      new THREE.Vector2(0.0, 0.295),
+    ];
+    const filterBodyGeo = new THREE.LatheGeometry(filterLatheProfile, 36);
+    const bayonetRibGeo = new THREE.CylinderGeometry(0.062, 0.062, 0.014, 24);
+    const bayonetRibMat = new THREE.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.3 });
+
+    FILTERS_DATA.forEach((fData) => {
+      const fGrp = new THREE.Group();
+      const fTex = trackTex(createWhiteFilterLabelTexture(fData.name, fData.shortDesc, maxAniso));
+      const fMat = new THREE.MeshPhysicalMaterial({
+        map: fTex,
+        color: '#ffffff',
+        roughness: 0.34,
+        clearcoat: 0.25,
+        emissive: '#0284c7',
+        emissiveIntensity: 0,
+      });
+      const mesh = new THREE.Mesh(filterBodyGeo, fMat);
+      mesh.castShadow = true;
+      mesh.userData = { interactive: 'filter3D', filterId: fData.id };
+      fGrp.add(mesh);
+
+      const rib = new THREE.Mesh(bayonetRibGeo, bayonetRibMat);
+      rib.position.y = 0.245;
+      rib.userData = { interactive: 'filter3D', filterId: fData.id };
+      fGrp.add(rib);
+
+      // Orient crisp black text label directly toward left-front viewer
+      fGrp.rotation.y = -Math.PI * 0.35;
+      fGrp.position.copy(slotPositions[fData.slot]);
+      machineGroup.add(fGrp);
+      filterObjects[fData.id] = { group: fGrp, mat: fMat };
+    });
+
+    // Glowing Target Bracket for Active Slot in Stage 2
+    const targetBracket = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.078, 0.078, 0.54, 24, 1, true),
+      new THREE.MeshBasicMaterial({ color: '#0284c7', wireframe: true, transparent: true, opacity: 0.58 })
+    );
+    targetBracket.visible = false;
+    machineGroup.add(targetBracket);
+
+    // F. Solenoid Control Valves & Water Pipes
+    const valveMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.35, metalness: 0.5 });
+    const valveGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.082, 16);
+    const valve1 = new THREE.Mesh(valveGeo, valveMat);
+    valve1.position.set(-0.02, 0.02, 0.27);
+    const valve2 = new THREE.Mesh(valveGeo, valveMat);
+    valve2.position.set(0.08, 0.02, 0.27);
+    internalGroup.add(valve1, valve2);
+
+    const pipeCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.4, -0.52, 0.24),
+      new THREE.Vector3(-0.23, 0.06, 0.24),
+      new THREE.Vector3(-0.02, 0.06, 0.27),
+      new THREE.Vector3(-0.23, 0.06, 0.04),
+      new THREE.Vector3(-0.23, 0.06, -0.16),
+      new THREE.Vector3(0.0, 0.52, 0.04),
+      new THREE.Vector3(0.14, 0.22, 0.06),
+      new THREE.Vector3(-0.06, 0.19, -0.31),
+    ]);
+    const pipeMesh = new THREE.Mesh(
+      new THREE.TubeGeometry(pipeCurve, 96, 0.011, 10, false),
+      new THREE.MeshStandardMaterial({
+        color: '#7dd3fc',
+        roughness: 0.25,
+        transparent: true,
+        opacity: 0.68,
+      })
+    );
+    pipeMesh.renderOrder = 3;
+    internalGroup.add(pipeMesh);
+
+    // Luminous Water Flow Beads for Stage 3
+    const flowBeads = [];
+    const beadGeo = new THREE.SphereGeometry(0.024, 12, 12);
+    const beadMat = new THREE.MeshBasicMaterial({ color: '#0284c7' });
+    for (let i = 0; i < 16; i++) {
+      const b = new THREE.Mesh(beadGeo, beadMat);
+      b.visible = false;
+      b.renderOrder = 6;
+      internalGroup.add(b);
+      flowBeads.push({ mesh: b, offset: i / 16 });
+    }
+
+    // G. Red Drain Valve (ช่องระบายน้ำร้อนตกค้างสีแดง — Generous Tap Hitbox)
+    const drainGroup = new THREE.Group();
+    drainGroup.position.set(-0.425, -0.58, -0.22);
+    machineGroup.add(drainGroup);
+
+    const drainMat = new THREE.MeshStandardMaterial({
+      color: '#dc2626',
+      roughness: 0.25,
+      emissive: '#ef4444',
+      emissiveIntensity: 0.18,
+    });
+    const drainValve = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.058, 20), drainMat);
+    drainValve.rotation.z = Math.PI / 2;
+    drainValve.userData = { interactive: 'drainValve' };
+    drainGroup.add(drainValve);
+
+    const drainHandle = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.115, 0.024), drainMat);
+    drainHandle.position.x = -0.032;
+    drainHandle.userData = { interactive: 'drainValve' };
+    drainGroup.add(drainHandle);
+
+    // ========================================================================
+    // SMART RAYCASTER: X-RAY TRANSPARENCY PASSTHROUGH + DRAG VS. TAP (< 6px)
+    // ========================================================================
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let hoveredFilterId = null;
+    let pointerDownXY = null;
+
+    const updatePointer = (e) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    };
+
+    // Resolves the first valid hit, ignoring transparent X-Ray outer shells so internal parts are never blocked
+    const pickTopInteractive = () => {
+      const st = stateRef.current;
+      const xrayActive = st.xrayOn || st.explodedOn || st.stage === 3 || st.stage === 5;
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(machineGroup.children, true);
+
+      for (const hit of hits) {
+        const obj = hit.object;
+        if (!obj.visible) continue;
+
+        // When X-Ray is ON, completely ignore outer transparent shells & transparent tank walls
+        if (xrayActive && (obj.userData?.isXrayShell || obj.material?.opacity < 0.85)) {
+          continue;
+        }
+
+        if (obj.userData?.interactive) {
+          return obj;
+        }
+
+        // If hit an opaque non-interactive mesh (e.g., solid body shell when X-Ray is OFF), stop ray
+        if (!obj.material?.transparent || obj.material?.opacity >= 0.9) {
+          return null;
+        }
+      }
+      return null;
+    };
+
+    const onPointerMove = (e) => {
+      if (stateRef.current.stage !== 2) {
+        if (hoveredFilterId !== null) {
+          hoveredFilterId = null;
+          renderer.domElement.style.cursor = 'grab';
+        }
+        return;
+      }
+      updatePointer(e);
+      const hitObj = pickTopInteractive();
+      hoveredFilterId = hitObj?.userData?.interactive === 'filter3D' ? hitObj.userData.filterId : null;
+      renderer.domElement.style.cursor = hoveredFilterId ? 'pointer' : 'grab';
+    };
+
+    const onPointerDown = (e) => {
+      pointerDownXY = { x: e.clientX, y: e.clientY };
+    };
+
+    const onPointerUp = (e) => {
+      if (!pointerDownXY) return;
+      const dist = Math.hypot(e.clientX - pointerDownXY.x, e.clientY - pointerDownXY.y);
+      pointerDownXY = null;
+
+      // STRICT DRAG VS. TAP CHECK: Ignore orbit drags (>= 6px movement)
+      if (dist >= 6) return;
+
+      updatePointer(e);
+      const hitObj = pickTopInteractive();
+      if (!hitObj) return;
+
+      const tag = hitObj.userData.interactive;
+      const st = stateRef.current;
+
+      if (tag === 'filter3D' && st.stage === 2) {
+        pickFilterRef.current(hitObj.userData.filterId);
+      } else if (tag === 'drainValve') {
+        if (st.stage === 5 && st.stage5Step === 'quiz2') {
+          drainCallbackRef.current();
+        } else {
+          toastCallbackRef.current('วาล์วสีแดงด้านล่างซ้าย: ใช้สำหรับระบายน้ำร้อนตกค้างเท่านั้น', 'info');
+        }
+      } else if (tag === 'sensor' && st.stage === 5) {
+        toastCallbackRef.current(hitObj.userData.sensorLabel, 'info');
+      } else if (tag === 'hotSwitch') {
+        setHotSwitchOn((v) => !v);
+      } else if (tag === 'coldSwitch') {
+        setColdSwitchOn((v) => !v);
+      } else if (tag === 'rotaryKnob') {
+        setKnobMode((m) => (m === 'ambient' ? 'cold' : 'ambient'));
+      } else if (tag === 'pushSafety') {
+        toastCallbackRef.current('ปุ่ม PUSH กันน้ำร้อนลวก: กดค้างที่ปุ่มสีส้มด้านล่างเพื่อกดน้ำร้อนได้เลย', 'info');
+      }
+    };
+
+    renderer.domElement.addEventListener('pointermove', onPointerMove);
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    renderer.domElement.addEventListener('pointerup', onPointerUp);
+
+    // ========================================================================
+    // LOCKED 60FPS ANIMATION LOOP (ZERO REACT setState CALLS!)
+    // ========================================================================
+    let animId;
+    const clock = new THREE.Clock();
+    const tmpVec = new THREE.Vector3();
+    const damp = THREE.MathUtils.damp;
+
+    const animate = () => {
+      animId = requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+      const st = stateRef.current;
+
+      // Frame-rate independent smooth ease-out camera glide
+      if (sceneRefs.current.isFlying) {
+        const alpha = 1 - Math.exp(-5.5 * dt);
+        camera.position.lerp(sceneRefs.current.targetCamPos, alpha);
+        controls.target.lerp(sceneRefs.current.targetLookAt, alpha);
+        if (
+          camera.position.distanceTo(sceneRefs.current.targetCamPos) < 0.015 &&
+          controls.target.distanceTo(sceneRefs.current.targetLookAt) < 0.015
+        ) {
+          camera.position.copy(sceneRefs.current.targetCamPos);
+          controls.target.copy(sceneRefs.current.targetLookAt);
+          sceneRefs.current.isFlying = false;
+        }
+      }
+      controls.update();
+
+      // 1. X-Ray Shell Opacity (Auto-active whenever Exploded View is ON)
+      const isXrayActive = st.xrayOn || st.explodedOn || st.stage === 3 || st.stage === 5;
+      const targetOpacity = isXrayActive ? 0.14 : 1.0;
+      outerBodyMat.opacity = damp(outerBodyMat.opacity, targetOpacity, 7.5, dt);
+      outerBodyMat.depthWrite = outerBodyMat.opacity > 0.65;
+      sideCoverMat.opacity = outerBodyMat.opacity;
+      sideCoverMat.depthWrite = outerBodyMat.depthWrite;
+      topLidMat.opacity = outerBodyMat.opacity;
+      topLidMat.depthWrite = outerBodyMat.depthWrite;
+
+      // 2. Smooth Exploded View & Automatic Cover Opening
+      const exploreStepObj = EXPLORE_STEPS[st.exploreIdx];
+      const isSideOpen = st.stage === 2 || (st.stage === 1 && exploreStepObj.autoSideOpen);
+      const isTopOpen = st.stage === 1 && exploreStepObj.autoTopOpen;
+
+      const targetSideX = st.explodedOn ? -1.14 : isSideOpen ? -0.94 : -0.429;
+      const targetSideZ = isSideOpen && !st.explodedOn ? 0.3 : 0.04;
+      sideCover.position.x = damp(sideCover.position.x, targetSideX, 7.5, dt);
+      sideCover.position.z = damp(sideCover.position.z, targetSideZ, 7.5, dt);
+
+      const targetTopY = st.explodedOn ? 1.32 : isTopOpen ? 1.18 : 0.752;
+      topLid.position.y = damp(topLid.position.y, targetTopY, 7.5, dt);
+
+      const targetInnerY = st.explodedOn ? 1.04 : isTopOpen ? 0.94 : 0.68;
+      innerCoverGroup.position.y = damp(innerCoverGroup.position.y, targetInnerY, 7.5, dt);
+
+      const targetPanelZ = st.explodedOn ? 0.92 : 0.545;
+      frontPanelGroup.position.z = damp(frontPanelGroup.position.z, targetPanelZ, 7.5, dt);
+
+      const targetTrayZ = st.explodedOn ? 1.04 : 0.66;
+      dripTrayGroup.position.z = damp(dripTrayGroup.position.z, targetTrayZ, 7.5, dt);
+
+      // Stage 1 Single Active Component Subtle Highlight
+      const pulse = 0.22 + Math.sin(elapsed * 4.5) * 0.12;
+      frontPanelMat.emissiveIntensity = st.stage === 1 && exploreStepObj.id === 'panel' ? pulse : 0;
+      creamTankMat.emissiveIntensity = st.stage === 1 && exploreStepObj.id === 'ambientTank' ? pulse : 0;
+      stainlessMat.emissiveIntensity = st.stage === 1 && exploreStepObj.id === 'hotTank' ? pulse : 0;
+
+      // 3. Stage 2: 3D White Filters on Tray -> Smooth Glide & Twist-Lock into Slot
+      trayGroup.visible = st.stage === 2;
+      targetBracket.visible = st.stage === 2 && !st.installedFilters[3];
+      if (targetBracket.visible && slotPositions[st.activeSlot]) {
+        targetBracket.position.copy(slotPositions[st.activeSlot]);
+        targetBracket.rotation.y += dt * 1.15;
+      }
+
+      const canvasW = container.clientWidth;
+      const canvasH = container.clientHeight;
+
+      FILTERS_DATA.forEach((fData) => {
+        const obj = filterObjects[fData.id];
+        const isInstalled = Object.values(st.installedFilters).includes(fData.id);
+        let targetPos = slotPositions[fData.slot].clone();
+
+        if (st.stage === 2) {
+          if (!isInstalled) {
+            targetPos.copy(trayFilterPositions[fData.id]);
+            if (hoveredFilterId === fData.id) targetPos.y += 0.055;
+            if (st.wobbleFilterId === fData.id) {
+              targetPos.x += Math.sin(elapsed * 44) * 0.032;
+            }
+          }
+        } else if (st.explodedOn) {
+          targetPos.x -= 0.45;
+        }
+
+        const fAlpha = 1 - Math.exp(-8.5 * dt);
+        obj.group.position.lerp(targetPos, fAlpha);
+
+        // Smooth 90-degree twist-lock rotation when snapped into slot
+        const targetRotY = st.stage === 2 && isInstalled ? Math.PI * 0.15 : -Math.PI * 0.35;
+        obj.group.rotation.y = damp(obj.group.rotation.y, targetRotY, 8.5, dt);
+
+        obj.mat.emissiveIntensity =
+          st.stage === 1 && exploreStepObj.id === 'filters' ? pulse : hoveredFilterId === fData.id ? 0.16 : 0;
+
+        // Direct DOM projection for 2D nameplate (ZERO React setState!)
+        const labelEl = trayLabelRefs.current[fData.id];
+        if (labelEl) {
+          if (st.stage === 2 && !isInstalled) {
+            tmpVec.copy(obj.group.position).add(new THREE.Vector3(0, 0.36, 0)).project(camera);
+            if (tmpVec.z < 1) {
+              const x = (tmpVec.x * 0.5 + 0.5) * canvasW;
+              const y = (-tmpVec.y * 0.5 + 0.5) * canvasH;
+              labelEl.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -100%)`;
+              labelEl.style.opacity = '1';
+              labelEl.style.pointerEvents = 'auto';
+            } else {
+              labelEl.style.opacity = '0';
+              labelEl.style.pointerEvents = 'none';
+            }
+          } else {
+            labelEl.style.opacity = '0';
+            labelEl.style.pointerEvents = 'none';
+          }
+        }
+      });
+
+      // 4. Stage 3: Dedicated Water Flow Beads
+      const flowObj = WATER_FLOW_STEPS[st.flowStepIdx];
+      flowBeads.forEach((b) => {
+        b.mesh.visible = st.stage === 3;
+        if (st.stage === 3) {
+          const [tMin, tMax] = flowObj.tRange;
+          const span = Math.max(0.05, tMax - tMin);
+          const t = tMin + ((elapsed * 0.36 + b.offset) % 1) * span;
+          pipeCurve.getPointAt(Math.min(1, Math.max(0, t)), b.mesh.position);
+        }
+      });
+
+      // 5. Front Panel LEDs, Knob, PUSH Button & Levers
+      hotLedMat.emissiveIntensity = st.hotSwitchOn ? 1.6 : 0;
+      coldLedMat.emissiveIntensity = st.coldSwitchOn ? 1.6 : 0;
+      coilMat.emissiveIntensity =
+        st.coldSwitchOn ||
+        (st.stage === 1 && exploreStepObj.id === 'coldTank') ||
+        (st.stage === 3 && st.flowStepIdx >= 4)
+          ? 0.72 + Math.sin(elapsed * 4) * 0.2
+          : 0.12;
+      hotGlowMat.emissiveIntensity =
+        st.hotSwitchOn || (st.stage === 3 && st.flowStepIdx === 5) ? 1.3 + Math.sin(elapsed * 5) * 0.25 : 0.15;
+
+      const targetKnobRot = st.knobMode === 'cold' ? -Math.PI * 0.45 : 0;
+      knobGroup.rotation.z = damp(knobGroup.rotation.z, targetKnobRot, 12, dt);
+
+      const targetPushZ = st.pushSafetyHeld ? 0.018 : 0.032;
+      pushBtnGroup.position.z = damp(pushBtnGroup.position.z, targetPushZ, 16, dt);
+
+      leftLever.rotation.x = damp(leftLever.rotation.x, st.dispensingType === 'hot' ? 0.26 : 0, 14, dt);
+      rightLever.rotation.x = damp(
+        rightLever.rotation.x,
+        st.dispensingType === 'ambient' || st.dispensingType === 'cold' ? 0.26 : 0,
+        14,
+        dt
+      );
+
+      // 6. Stage 4: Glass Cup, Centered Pouring Water Stream & Steam
+      cupGroup.visible = st.stage === 4;
+      if (st.stage === 4) {
+        const targetCupX = st.dispensingType === 'hot' || st.orderIdx === 2 ? -0.17 : 0.17;
+        cupGroup.position.x = damp(cupGroup.position.x, targetCupX, 10, dt);
+
+        const fillScale = Math.max(0.001, st.cupFill / 100);
+        cupWater.scale.y = damp(cupWater.scale.y, fillScale, 12, dt);
+        cupWater.position.y = -0.13 + (cupWater.scale.y * 0.21) / 2;
+
+        waterStream.visible = Boolean(st.dispensingType);
+        waterStream.position.x = st.dispensingType === 'hot' ? -0.17 : 0.17;
+        if (st.dispensingType === 'hot') {
+          streamMat.color.set('#fb923c');
+          cupWaterMat.color.set('#fdba74');
+        } else if (st.dispensingType === 'cold') {
+          streamMat.color.set('#06b6d4');
+          cupWaterMat.color.set('#38bdf8');
+        } else {
+          streamMat.color.set('#bae6fd');
+          cupWaterMat.color.set('#7dd3fc');
+        }
+
+        steamGroup.visible = st.dispensingType === 'hot' || st.dispensingType === 'cold';
+        if (steamGroup.visible) {
+          steamMeshes.forEach((m, idx) => {
+            m.position.y += dt * (st.dispensingType === 'hot' ? 0.28 : 0.12);
+            if (m.position.y > 0.3) m.position.y = 0.04 + (idx % 3) * 0.03;
+          });
+        }
+      } else {
+        waterStream.visible = false;
+      }
+
+      // 7. Tank Water Levels & 3 Sensors Glow
+      const ambLvl = st.stage === 5 ? st.tankLevel / 100 : st.stage === 3 ? flowObj.ambientFill : 0.65;
+      ambientWaterMesh.scale.y = damp(ambientWaterMesh.scale.y, Math.max(0.01, ambLvl), 8.5, dt);
+      ambientWaterMesh.position.y = 0.36 + (ambientWaterMesh.scale.y * 0.26) / 2;
+
+      const coldLvl = st.stage === 3 ? flowObj.coldFill : 0.85;
+      coldWaterMesh.scale.y = damp(coldWaterMesh.scale.y, Math.max(0.01, coldLvl), 8.5, dt);
+
+      sensorLow.haloMat.opacity = ambLvl >= 0.25 ? 0.88 : 0.14;
+      sensorFull.haloMat.opacity = ambLvl >= 0.7 ? 0.88 : 0.14;
+      sensorOverflow.haloMat.opacity = ambLvl >= 0.92 ? 0.95 : 0.14;
+
+      // Red Drain Valve Pulse & Direct DOM Cue Projection in Stage 5 Quiz 2 (ZERO React setState!)
+      drainMat.emissiveIntensity =
+        (st.stage === 5 && st.stage5Step === 'quiz2') || (st.stage === 1 && exploreStepObj.id === 'sensorsAndDrain')
+          ? 0.85 + Math.sin(elapsed * 6) * 0.45
+          : 0.15;
+
+      const drainEl = drainPinRef.current;
+      if (drainEl) {
+        if (st.stage === 5 && st.stage5Step === 'quiz2') {
+          tmpVec.set(-0.425, -0.58, -0.22).project(camera);
+          if (tmpVec.z < 1) {
+            const x = (tmpVec.x * 0.5 + 0.5) * canvasW;
+            const y = (-tmpVec.y * 0.5 + 0.5) * canvasH;
+            drainEl.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
+            drainEl.style.opacity = '1';
+            drainEl.style.pointerEvents = 'auto';
+          } else {
+            drainEl.style.opacity = '0';
+            drainEl.style.pointerEvents = 'none';
+          }
+        } else {
+          drainEl.style.opacity = '0';
+          drainEl.style.pointerEvents = 'none';
+        }
+      }
+
+      renderer.render(scene, camera);
+    };
+
+    animate();
+
+    // Reliable ResizeObserver for Desktop, Orientation Changes & Mobile Dynamic Viewports
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const { width, height } = entry.contentRect;
+        if (width <= 0 || height <= 0) continue;
+        const aspect = width / height;
+        sceneRefs.current.isPortrait = aspect < 0.85;
+        camera.aspect = aspect;
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(width, height, false);
+      }
+    });
+    resizeObserver.observe(container);
+
+    // Thorough GPU Memory Cleanup on Unmount
+    return () => {
+      cancelAnimationFrame(animId);
+      resizeObserver.disconnect();
+      controls.removeEventListener('start', onControlStart);
+      renderer.domElement.removeEventListener('pointermove', onPointerMove);
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('pointerup', onPointerUp);
+      controls.dispose();
+
+      // Dispose all geometries and materials in scene graph
+      const disposedGeos = new Set();
+      const disposedMats = new Set();
+      scene.traverse((obj) => {
+        if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+          obj.geometry.dispose();
+          disposedGeos.add(obj.geometry);
+        }
+        if (obj.material) {
+          const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+          mats.forEach((m) => {
+            if (!disposedMats.has(m)) {
+              m.dispose();
+              disposedMats.add(m);
+            }
+          });
+        }
+      });
+
+      createdTextures.forEach((t) => t.dispose());
+      envRT.dispose();
+      pmrem.dispose();
+      renderer.dispose();
+
+      if (container.contains(renderer.domElement)) {
+        container.removeChild(renderer.domElement);
+      }
+    };
+  }, []);
+
+  // Stage 5 Sensor Status Text (Short, Natural Thai)
+  const getSensorStatus = () => {
+    if (tankLevel >= 92) {
+      return {
+        color: 'bg-red-50 border-red-200 text-red-700',
+        title: 'เซ็นเซอร์น้ำล้น (สีเทาบน) ทำงาน!',
+        desc: 'ตัดน้ำเข้าทันที เพื่อป้องกันน้ำล้นออกจากเครื่อง',
+      };
+    }
+    if (tankLevel >= 70) {
+      return {
+        color: 'bg-purple-50 border-purple-200 text-purple-700',
+        title: 'เซ็นเซอร์น้ำเต็ม (สีม่วงกลาง) ทำงาน!',
+        desc: 'น้ำเต็มถัง พร้อมใช้งานน้ำร้อนและน้ำเย็นเต็มที่',
+      };
+    }
+    if (tankLevel >= 25) {
+      return {
+        color: 'bg-sky-50 border-sky-200 text-sky-700',
+        title: 'เซ็นเซอร์น้ำต่ำ (สีขาวล่าง) ทำงาน!',
+        desc: 'อนุญาตให้ระบบน้ำร้อน-เย็นเริ่มทำงานได้ (กันเครื่องไหม้)',
+      };
+    }
+    return {
+      color: 'bg-slate-50 border-slate-200 text-slate-600',
+      title: 'ระดับน้ำต่ำกว่าเกณฑ์',
+      desc: 'ระบบน้ำร้อน-เย็นยังไม่ทำงาน จนกว่าน้ำจะแตะเซ็นเซอร์สีขาวล่าง',
+    };
+  };
+
+  const currentExplore = EXPLORE_STEPS[exploreIdx];
+  const currentFlow = WATER_FLOW_STEPS[flowStepIdx];
+  const currentOrder = DISPENSE_ORDERS[orderIdx];
+  const sensorStatus = getSensorStatus();
+  const totalStars = Object.values(completedStages).filter(Boolean).length;
+  const allFiltersInstalled = Boolean(installedFilters[1] && installedFilters[2] && installedFilters[3]);
+
+  return (
+    <div className="relative w-full h-[100dvh] overflow-hidden bg-slate-100 font-sans select-none">
+      {/* 3D WebGL Studio Canvas */}
+      <div ref={mountRef} className="w-full h-full touch-none cursor-grab active:cursor-grabbing" />
+
+      {/* STAGE 2: ZERO-RE-RENDER WHITE TEXT NAMEPLATES ABOVE 3D FILTERS (NO COLOR CODING!) */}
+      {TRAY_ORDER.map((fid) => {
+        const fObj = FILTERS_DATA.find((f) => f.id === fid);
+        return (
+          <button
+            key={fid}
+            ref={(el) => {
+              trayLabelRefs.current[fid] = el;
+            }}
+            onClick={() => handlePickFilter(fid)}
+            style={{ opacity: 0, pointerEvents: 'none', willChange: 'transform' }}
+            className="absolute top-0 left-0 z-10 px-2.5 py-1.5 min-h-[34px] rounded-lg bg-white/95 border border-slate-300 shadow-md text-[11px] font-bold text-slate-900 hover:bg-slate-50 active:scale-95 transition-opacity whitespace-nowrap"
+          >
+            {fObj.name}
+          </button>
+        );
+      })}
+
+      {/* STAGE 5 QUIZ 2: ZERO-RE-RENDER PULSING CUE ON RED DRAIN VALVE */}
+      <button
+        ref={drainPinRef}
+        onClick={handleDrainValveFound}
+        style={{ opacity: 0, pointerEvents: 'none', willChange: 'transform' }}
+        className="absolute top-0 left-0 z-20 px-3 py-1.5 min-h-[38px] rounded-full bg-red-600 text-white text-xs font-bold shadow-xl border-2 border-white flex items-center gap-1 active:scale-95"
+      >
+        <Hand className="w-3.5 h-3.5" /> แตะจุดนี้
+      </button>
+
+      {/* ====================================================================
+          COMPACT TOP HEADER & 5-STAGE STEPPER (Leaves >= 65% Open on Mobile)
+      ==================================================================== */}
+      <div className="absolute top-0 left-0 right-0 z-20 p-2 sm:p-3.5 pointer-events-none flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2 pointer-events-auto">
+          <div className="bg-white/90 backdrop-blur-md border border-slate-200/80 shadow-sm rounded-2xl px-3 py-1.5 flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-sky-600 text-white flex items-center justify-center font-black text-xs">
+              C
+            </div>
+            <div>
+              <h1 className="text-xs sm:text-sm font-bold text-slate-800 leading-tight">
+                Coway CHP-264L <span className="text-sky-600">Neo Plus</span>
+              </h1>
+              <div className="flex items-center gap-1 text-[10px] sm:text-[11px] text-slate-500">
+                <Star className="w-3 h-3 text-amber-400 fill-amber-400" />
+                <span>ผ่านแล้ว {totalStars}/5 ด่าน</span>
+              </div>
+            </div>
+          </div>
+
+          <button
+            onClick={resetCamera}
+            className="min-h-[44px] px-3 rounded-2xl bg-white/90 backdrop-blur-md border border-slate-200 text-slate-700 shadow-sm flex items-center gap-1.5 text-xs font-bold hover:bg-white active:scale-95 transition"
+          >
+            <RotateCcw className="w-4 h-4 text-sky-600" />
+            <span className="hidden xs:inline sm:inline">รีเซ็ตมุมกล้อง</span>
+          </button>
+        </div>
+
+        {/* 5 Clean Horizontal Stage Tabs */}
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5 pointer-events-auto no-scrollbar">
+          {[
+            { id: 1, label: '1. สำรวจเครื่อง' },
+            { id: 2, label: '2. ใส่ไส้กรอง 3D' },
+            { id: 3, label: '3. เส้นทางน้ำ' },
+            { id: 4, label: '4. ฝึกกดน้ำ' },
+            { id: 5, label: '5. เซ็นเซอร์ & ระบายน้ำ' },
+          ].map((tab) => {
+            const active = stage === tab.id;
+            const done = completedStages[tab.id];
+            return (
+              <button
+                key={tab.id}
+                onClick={() => handleSelectStage(tab.id)}
+                className={`shrink-0 min-h-[38px] px-3 py-1 rounded-xl text-xs font-bold border transition flex items-center gap-1 shadow-sm ${
+                  active
+                    ? 'bg-sky-600 text-white border-sky-700'
+                    : done
+                    ? 'bg-emerald-50/95 text-emerald-700 border-emerald-200'
+                    : 'bg-white/90 backdrop-blur-md text-slate-700 border-slate-200 hover:bg-white'
+                }`}
+              >
+                {done && <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* FEEDBACK TOAST */}
+      {toast && (
+        <div className="absolute top-[104px] sm:top-28 left-1/2 -translate-x-1/2 z-30 w-[92%] max-w-md pointer-events-none">
+          <div
+            className={`px-3.5 py-2 rounded-2xl shadow-lg border backdrop-blur-md flex items-center gap-2 text-xs sm:text-sm font-semibold ${
+              toast.type === 'success'
+                ? 'bg-emerald-600/95 text-white border-emerald-400'
+                : toast.type === 'error'
+                ? 'bg-rose-600/95 text-white border-rose-400'
+                : 'bg-slate-800/90 text-white border-slate-600'
+            }`}
+          >
+            {toast.type === 'success' ? (
+              <Sparkles className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{toast.text}</span>
+          </div>
+        </div>
+      )}
+
+      {/* ====================================================================
+          ONE CLEAN COLLAPSIBLE FLOATING BOTTOM CARD (Mobile-First Minimal UX)
+      ==================================================================== */}
+      <div className="absolute bottom-0 left-0 right-0 z-20 p-2 sm:p-3.5 pointer-events-none flex justify-center">
+        <div className="w-full max-w-2xl bg-white/92 backdrop-blur-md border border-slate-200/90 shadow-xl rounded-3xl p-3 sm:p-4 pointer-events-auto transition-all">
+          {/* Compact Collapse/Expand Handle for Mobile 3D Viewing */}
+          {cardCollapsed ? (
+            <button
+              onClick={() => setCardCollapsed(false)}
+              className="w-full min-h-[44px] flex items-center justify-between px-2 text-xs font-bold text-slate-700"
+            >
+              <span>แสดงแถบควบคุมด่านที่ {stage}</span>
+              <span className="flex items-center gap-1 text-sky-600">
+                ขยาย <ChevronUp className="w-4 h-4" />
+              </span>
+            </button>
+          ) : (
+            <div className="relative">
+              <button
+                onClick={() => setCardCollapsed(true)}
+                aria-label="ย่อแถบด้านล่าง"
+                className="absolute -top-1 right-0 w-9 h-9 rounded-full hover:bg-slate-100 text-slate-400 flex items-center justify-center sm:hidden"
+              >
+                <ChevronDown className="w-4 h-4" />
+              </button>
+
+              {/* ---------------- STAGE 1: GUIDED TOUR + COMBINED X-RAY EXPLODED ---------------- */}
+              {stage === 1 && (
+                <div className="flex flex-col gap-2.5">
+                  <div className="pr-8 sm:pr-0">
+                    <div className="text-[11px] font-bold text-sky-600">
+                      ชิ้นส่วนที่ {currentExplore.step} / {EXPLORE_STEPS.length}
+                    </div>
+                    <h2 className="text-sm sm:text-base font-bold text-slate-800 leading-snug">
+                      {currentExplore.title}
+                    </h2>
+                    <p className="text-xs sm:text-sm text-slate-600 mt-0.5 leading-snug">{currentExplore.desc}</p>
+                  </div>
+
+                  {/* Step Dots */}
+                  <div className="flex items-center gap-1.5">
+                    {EXPLORE_STEPS.map((s, idx) => (
+                      <button
+                        key={s.id}
+                        onClick={() => goToExploreStep(idx)}
+                        aria-label={`ชิ้นส่วนที่ ${idx + 1}`}
+                        className={`h-2 rounded-full transition-all ${
+                          idx === exploreIdx ? 'w-7 bg-sky-600' : 'w-2.5 bg-slate-300 hover:bg-slate-400'
+                        }`}
+                      />
+                    ))}
+                  </div>
+
+                  {/* Prev / Next + X-Ray + Combined Exploded+X-Ray */}
+                  <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <button
+                      onClick={() => goToExploreStep(exploreIdx - 1)}
+                      disabled={exploreIdx === 0}
+                      className="min-h-[44px] px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 disabled:opacity-40 text-xs font-bold flex items-center gap-1 active:scale-95 transition"
+                    >
+                      <ChevronLeft className="w-4 h-4" /> ก่อนหน้า
+                    </button>
+
+                    {exploreIdx < EXPLORE_STEPS.length - 1 ? (
+                      <button
+                        onClick={() => goToExploreStep(exploreIdx + 1)}
+                        className="min-h-[44px] px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center gap-1 active:scale-95 transition"
+                      >
+                        ถัดไป <ChevronRight className="w-4 h-4" />
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleSelectStage(2)}
+                        className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 active:scale-95 transition"
+                      >
+                        ไปด่าน 2 <ChevronRight className="w-4 h-4" />
+                      </button>
+                    )}
+
+                    <div className="flex-1" />
+
+                    <button
+                      onClick={toggleXray}
+                      className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center gap-1 transition active:scale-95 ${
+                        xrayOn || explodedOn
+                          ? 'bg-sky-100 text-sky-800 border-sky-300'
+                          : 'bg-slate-50 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      <Eye className="w-4 h-4" /> X-Ray
+                    </button>
+
+                    <button
+                      onClick={toggleExplodedWithXray}
+                      className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition active:scale-95 ${
+                        explodedOn
+                          ? 'bg-slate-800 text-white border-slate-900'
+                          : 'bg-slate-50 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      <Layers className="w-4 h-4" /> ระเบิดชิ้นส่วน + X-Ray
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* ---------------- STAGE 2: 3D WHITE FILTER ASSEMBLY (NO COLOR CODING!) ---------------- */}
+              {stage === 2 && (
+                <div className="flex flex-col gap-2">
+                  {!allFiltersInstalled ? (
+                    <>
+                      <div className="flex items-center justify-between gap-2 pr-8 sm:pr-0">
+                        <div>
+                          <div className="text-xs sm:text-sm font-bold text-slate-800">
+                            เลือกไส้กรองที่ถูกต้องใส่ลง <span className="text-sky-600">ช่องที่ {activeSlot}</span>
+                          </div>
+                          <p className="text-[11px] text-slate-500">
+                            แตะที่ตัวไส้กรอง 3D ด้านซ้าย หรือแตะชื่อด้านล่าง
+                          </p>
+                        </div>
+                        <div className="text-xs font-bold text-slate-500 shrink-0">
+                          {Object.values(installedFilters).filter(Boolean).length}/3
+                        </div>
+                      </div>
+
+                      {/* Uniform White Cards — Text Only, Zero Color Hints */}
+                      <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+                        {TRAY_ORDER.map((fid) => {
+                          const f = FILTERS_DATA.find((item) => item.id === fid);
+                          const used = Object.values(installedFilters).includes(fid);
+                          return (
+                            <button
+                              key={fid}
+                              disabled={used}
+                              onClick={() => handlePickFilter(fid)}
+                              className={`min-h-[52px] p-2 rounded-xl border text-left transition ${
+                                used
+                                  ? 'bg-slate-100 border-slate-200 opacity-45'
+                                  : 'bg-white border-slate-300 hover:border-slate-500 active:scale-95 shadow-sm'
+                              }`}
+                            >
+                              <div className="text-[11px] sm:text-xs font-bold text-slate-900 truncate">{f.name}</div>
+                              <div className="text-[10px] text-slate-500 mt-0.5 line-clamp-2">{f.shortDesc}</div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                      <div>
+                        <div className="text-sm font-bold text-emerald-700 flex items-center gap-1.5">
+                          <CheckCircle2 className="w-4 h-4" /> ใส่ไส้กรองครบทั้ง 3 ขั้นตอนแล้ว!
+                        </div>
+                        <p className="text-xs text-slate-600 mt-0.5">
+                          ไปด่านถัดไปเพื่อดูเส้นทางน้ำไหลจริงผ่านไส้กรองทั้ง 3 ตัว
+                        </p>
+                      </div>
+                      <div className="flex w-full sm:w-auto gap-2 shrink-0">
+                        <button
+                          onClick={replayStage2}
+                          className="min-h-[44px] px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold flex items-center justify-center gap-1 active:scale-95"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" /> ลองใหม่
+                        </button>
+                        <button
+                          onClick={() => handleSelectStage(3)}
+                          className="flex-1 sm:flex-none min-h-[44px] px-4 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1 active:scale-95"
+                        >
+                          ไปด่าน 3: เส้นทางน้ำ <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ---------------- STAGE 3: DEDICATED WATER FLOW TIMELINE ---------------- */}
+              {stage === 3 && (
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-start justify-between gap-2 pr-8 sm:pr-0">
+                    <div>
+                      <div className="text-xs sm:text-sm font-bold text-sky-700">{currentFlow.title}</div>
+                      <p className="text-xs text-slate-600 mt-0.5 leading-snug">{currentFlow.desc}</p>
+                    </div>
+                    <button
+                      onClick={handleToggleFlowPlay}
+                      className="min-h-[44px] px-3.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center gap-1.5 shrink-0 active:scale-95"
+                    >
+                      {flowPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                      <span>{flowPlaying ? 'หยุด' : flowStepIdx >= WATER_FLOW_STEPS.length - 1 ? 'เล่นซ้ำ' : 'เล่น'}</span>
+                    </button>
+                  </div>
+
+                  {/* 6-Step Clickable Timeline */}
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                    {WATER_FLOW_STEPS.map((fs, idx) => (
+                      <button
+                        key={fs.step}
+                        onClick={() => {
+                          setFlowPlaying(false);
+                          setFlowStepIdx(idx);
+                          flyCameraTo(fs.camPos, fs.target);
+                          if (idx === WATER_FLOW_STEPS.length - 1) {
+                            setCompletedStages((cs) => ({ ...cs, 3: true }));
+                          }
+                        }}
+                        className={`min-h-[40px] px-1.5 rounded-xl text-[11px] font-bold border transition truncate ${
+                          idx === flowStepIdx
+                            ? 'bg-sky-600 text-white border-sky-700'
+                            : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
+                        }`}
+                      >
+                        {fs.shortLabel}
+                      </button>
+                    ))}
+                  </div>
+
+                  {completedStages[3] && (
+                    <button
+                      onClick={() => handleSelectStage(4)}
+                      className="w-full min-h-[44px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 active:scale-95"
+                    >
+                      ไปด่าน 4: ฝึกกดน้ำ 3 อุณหภูมิ <ChevronRight className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* ---------------- STAGE 4: GUIDED DISPENSING SIMULATOR ---------------- */}
+              {stage === 4 && (
+                <div className="flex flex-col gap-2">
+                  {!stage4Done && currentOrder ? (
+                    <>
+                      <div
+                        className={`rounded-2xl border p-2 pr-9 sm:pr-2.5 flex items-center justify-between gap-2 ${currentOrder.accent}`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <currentOrder.icon className="w-5 h-5 shrink-0" />
+                          <div className="min-w-0">
+                            <div className="text-xs sm:text-sm font-bold truncate">{currentOrder.title}</div>
+                            <div className="text-[11px] opacity-90 truncate">{currentOrder.steps.join(' • ')}</div>
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <div className="text-[10px] font-bold">ในแก้ว</div>
+                          <div className="text-sm font-black">{Math.round(cupFill)}%</div>
+                        </div>
+                      </div>
+
+                      {/* Thumb-Friendly Switch & Rotary Knob Row */}
+                      <div className="grid grid-cols-3 gap-1.5">
+                        <button
+                          onClick={() => setHotSwitchOn((v) => !v)}
+                          className={`min-h-[44px] rounded-xl border text-xs font-bold flex items-center justify-center gap-1 transition active:scale-95 ${
+                            hotSwitchOn
+                              ? 'bg-orange-500 text-white border-orange-600'
+                              : 'bg-slate-50 text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          <Flame className="w-4 h-4 shrink-0" /> ร้อน: {hotSwitchOn ? 'ON' : 'OFF'}
+                        </button>
+
+                        <button
+                          onClick={() => setColdSwitchOn((v) => !v)}
+                          className={`min-h-[44px] rounded-xl border text-xs font-bold flex items-center justify-center gap-1 transition active:scale-95 ${
+                            coldSwitchOn
+                              ? 'bg-cyan-500 text-white border-cyan-600'
+                              : 'bg-slate-50 text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          <Snowflake className="w-4 h-4 shrink-0" /> เย็น: {coldSwitchOn ? 'ON' : 'OFF'}
+                        </button>
+
+                        <button
+                          onClick={() => setKnobMode((m) => (m === 'ambient' ? 'cold' : 'ambient'))}
+                          className="min-h-[44px] rounded-xl border border-sky-200 bg-sky-50 text-sky-800 text-xs font-bold flex items-center justify-center gap-1 active:scale-95"
+                        >
+                          ปุ่มบิด: {knobMode === 'ambient' ? '💧 ปกติ' : '❄ เย็น'}
+                        </button>
+                      </div>
+
+                      {/* Single-Finger / Single-Click Effortless Press-and-Hold Levers */}
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          onPointerDown={(e) => {
+                            e.preventDefault();
+                            attemptDispense('left', true);
+                          }}
+                          onPointerUp={stopDispense}
+                          onPointerLeave={stopDispense}
+                          onPointerCancel={stopDispense}
+                          onContextMenu={(e) => e.preventDefault()}
+                          className="min-h-[48px] px-2 rounded-xl bg-orange-600 hover:bg-orange-700 active:scale-[0.98] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm touch-none"
+                        >
+                          {pushSafetyHeld ? <Unlock className="w-4 h-4 shrink-0" /> : <Lock className="w-4 h-4 shrink-0" />}
+                          <span>กดค้าง: PUSH + ซ้าย</span>
+                        </button>
+
+                        <button
+                          onPointerDown={(e) => {
+                            e.preventDefault();
+                            attemptDispense('right');
+                          }}
+                          onPointerUp={stopDispense}
+                          onPointerLeave={stopDispense}
+                          onPointerCancel={stopDispense}
+                          onContextMenu={(e) => e.preventDefault()}
+                          className="min-h-[48px] px-2 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-[0.98] text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm touch-none"
+                        >
+                          <Droplets className="w-4 h-4 shrink-0" />
+                          <span>กดค้าง: คันโยกขวา</span>
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5">
+                      <div>
+                        <div className="text-sm font-bold text-emerald-700 flex items-center gap-1.5">
+                          <CheckCircle2 className="w-4 h-4" /> เสิร์ฟครบทั้ง 3 อุณหภูมิแล้ว!
+                        </div>
+                        <p className="text-xs text-slate-600 mt-0.5">
+                          ไปด่านสุดท้ายเพื่อเรียนรู้เซ็นเซอร์ 3 ระดับ และวาล์วระบายน้ำร้อน
+                        </p>
+                      </div>
+                      <div className="flex w-full sm:w-auto gap-2 shrink-0">
+                        <button
+                          onClick={replayStage4}
+                          className="min-h-[44px] px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold flex items-center justify-center gap-1 active:scale-95"
+                        >
+                          <RefreshCw className="w-3.5 h-3.5" /> ฝึกซ้ำ
+                        </button>
+                        <button
+                          onClick={() => handleSelectStage(5)}
+                          className="flex-1 sm:flex-none min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1 active:scale-95"
+                        >
+                          ไปด่าน 5 <ChevronRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ---------------- STAGE 5: SENSOR SIMULATOR + 2-STEP CHECK ---------------- */}
+              {stage === 5 && (
+                <div className="flex flex-col gap-2.5">
+                  {stage5Step === 'slider' && (
+                    <>
+                      <div className={`rounded-2xl border p-2.5 pr-9 sm:pr-2.5 ${sensorStatus.color}`}>
+                        <div className="text-xs sm:text-sm font-bold flex items-center gap-1.5">
+                          <ShieldCheck className="w-4 h-4 shrink-0" /> {sensorStatus.title}
+                        </div>
+                        <p className="text-xs mt-0.5">{sensorStatus.desc}</p>
+                      </div>
+
+                      <div className="px-1">
+                        <div className="flex justify-between text-xs font-bold text-slate-600 mb-1">
+                          <span>เลื่อนจำลองระดับน้ำในถัง</span>
+                          <span className="text-sky-600">{tankLevel}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          value={tankLevel}
+                          onChange={(e) => setTankLevel(Number(e.target.value))}
+                          className="w-full h-3 bg-slate-200 rounded-lg accent-sky-600 cursor-pointer"
+                        />
+                      </div>
+
+                      <button
+                        onClick={() => setStage5Step('quiz1')}
+                        className="w-full min-h-[44px] rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 active:scale-95"
+                      >
+                        เข้าใจแล้ว! ทำแบบทดสอบสั้นๆ 2 ข้อ <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
+
+                  {stage5Step === 'quiz1' && (
+                    <div className="flex flex-col gap-2">
+                      <div className="text-xs sm:text-sm font-bold text-slate-800 pr-8 sm:pr-0">
+                        คำถาม 1/2: เซ็นเซอร์ตัวไหนสั่งตัดน้ำทันทีเมื่อน้ำล้น?
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        {[
+                          { label: 'สีขาว (ล่าง)', ok: false },
+                          { label: 'สีม่วง (กลาง)', ok: false },
+                          { label: 'สีเทา (บนสุด)', ok: true },
+                        ].map((opt) => (
+                          <button
+                            key={opt.label}
+                            onClick={() => {
+                              if (opt.ok) {
+                                showToast('ถูกต้อง! เซ็นเซอร์สีเทาบนสุดจะตัดน้ำทันทีเพื่อกันน้ำล้น', 'success');
+                                setStage5Step('quiz2');
+                                flyCameraTo([-1.85, -0.18, -1.28], [-0.42, -0.56, -0.22]);
+                              } else {
+                                showToast('ยังไม่ใช่นะครับ ลองเลือกเซ็นเซอร์ที่อยู่บนสุดของถัง', 'error');
+                              }
+                            }}
+                            className="min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-400 text-xs font-bold text-slate-800 transition active:scale-95"
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {stage5Step === 'quiz2' && (
+                    <div className="bg-amber-50 border border-amber-300 rounded-2xl p-2.5 flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <Wrench className="w-6 h-6 text-amber-600 shrink-0" />
+                        <div>
+                          <div className="text-xs sm:text-sm font-bold text-amber-900">
+                            คำถาม 2/2: แตะ "วาล์วระบายน้ำร้อนสีแดง" บนเครื่อง 3D
+                          </div>
+                          <p className="text-xs text-amber-800">
+                            อยู่ด้านล่างซ้ายของเครื่อง ใช้ระบายน้ำร้อนตกค้างเท่านั้น
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        onClick={() => flyCameraTo([-1.85, -0.18, -1.28], [-0.42, -0.56, -0.22])}
+                        className="min-h-[44px] px-2.5 rounded-xl bg-white border border-amber-300 text-amber-800 text-[11px] font-bold shrink-0"
+                      >
+                        ซูมดูจุด
+                      </button>
+                    </div>
+                  )}
+
+                  {stage5Step === 'done' && (
+                    <div className="flex gap-2">
+                      <button
+                        onClick={replayStage5}
+                        className="min-h-[46px] px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 text-xs font-bold flex items-center justify-center gap-1 active:scale-95"
+                      >
+                        <RefreshCw className="w-4 h-4" /> ทำใหม่
+                      </button>
+                      <button
+                        onClick={() => setShowCertModal(true)}
+                        className="flex-1 min-h-[46px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 active:scale-95"
+                      >
+                        <Award className="w-5 h-5" /> ดูใบประกาศนียบัตร
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* COMPLETION CERTIFICATE MODAL */}
+      {showCertModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 text-center shadow-2xl border border-slate-200">
+            <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto mb-3">
+              <Award className="w-10 h-10" />
+            </div>
+            <h2 className="text-xl font-black text-slate-800">ผ่านการอบรมครบทั้ง 5 ด่าน!</h2>
+            <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
+              คุณเข้าใจชิ้นส่วนภายใน ไส้กรอง 3 ขั้นตอน เส้นทางน้ำไหล การกดน้ำ 3 อุณหภูมิ และเซ็นเซอร์ของ{' '}
+              <span className="font-bold text-sky-600">Coway CHP-264L Neo Plus</span> ครบถ้วนแล้ว
+            </p>
+            <div className="flex justify-center gap-1.5 my-4">
+              {[1, 2, 3, 4, 5].map((s) => (
+                <Star key={s} className="w-6 h-6 text-amber-400 fill-amber-400" />
+              ))}
+            </div>
+            <button
+              onClick={() => setShowCertModal(false)}
+              className="w-full min-h-[46px] rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm transition active:scale-95"
+            >
+              กลับไปสำรวจเครื่องต่อ
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+```
